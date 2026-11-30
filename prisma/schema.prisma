@@ -126,3 +126,35 @@ model AppSetting {
   value     String
   updatedAt DateTime @updatedAt
 }
+
+model VerifiedCredit {
+  utr              String    @id
+  amountInr        Float     @map("amount_inr")
+  source           String
+  sources          String    @default("")
+  sender           String    @default("")
+  rawText          String    @default("") @map("raw_text")
+  receivedAt       DateTime  @default(now()) @map("received_at") @db.Timestamptz
+  claimedByOrderId String?   @map("claimed_by_order_id")
+  claimedByUsn     String?   @map("claimed_by_usn")
+  claimedAt        DateTime? @map("claimed_at") @db.Timestamptz
+
+  @@map("verified_credits")
+}
+
+model StudentIpLog {
+  id          Int      @id @default(autoincrement())
+  studentName String   @map("student_name")
+  usn         String
+  branch      String   @default("")
+  section     String   @default("")
+  classLabel  String   @default("") @map("class_label")
+  ipAddress   String   @map("ip_address")
+  userAgent   String   @default("") @map("user_agent")
+  eventType   String   @default("UNLOCK") @map("event_type")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([usn], map: "idx_student_ip_usn")
+  @@index([studentName], map: "idx_student_ip_name")
+  @@map("student_ip_logs")
+}
