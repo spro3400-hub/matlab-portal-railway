@@ -1,0 +1,128 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Module {
+  id               String          @id @default(cuid())
+  slug             String          @unique
+  title            String
+  subtitle         String          @default("")
+  description      String          @default("")
+  noticeText       String          @default("")
+  priceInr         Int             @default(20)
+  accessMode       String          @default("PAID_UTR")
+  allowOneTimeCode Boolean         @default(true)
+  filesPerDownload Int             @default(1)
+  slotLabels       Json            @default("[\"PDF File\"]")
+  isActive         Boolean         @default(true)
+  sortOrder        Int             @default(0)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  templates        PdfTemplate[]
+  orders           DownloadOrder[]
+  accessCodes      AccessCode[]
+}
+
+model PdfTemplate {
+  id               String   @id @default(cuid())
+  moduleId         String
+  module           Module   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  slotIndex        Int      @default(1)
+  label            String
+  originalFilename String
+  pdfData          Bytes
+  fileSize         Int
+  stampEnabled     Boolean  @default(true)
+  stampConfig      Json?
+  isActive         Boolean  @default(true)
+  assignedCount    Int      @default(0)
+  createdAt        DateTime @default(now())
+
+  @@index([moduleId, slotIndex, isActive])
+}
+
+model AccessCode {
+  id          String                 @id @default(cuid())
+  code        String                 @unique
+  moduleId    String?
+  module      Module?                @relation(fields: [moduleId], references: [id], onDelete: SetNull)
+  maxUses     Int                    @default(1)
+  usedCount   Int                    @default(0)
+  isActive    Boolean                @default(true)
+  note        String                 @default("")
+  createdAt   DateTime               @default(now())
+  redemptions AccessCodeRedemption[]
+
+  @@index([code, isActive])
+}
+
+model AccessCodeRedemption {
+  id           String     @id @default(cuid())
+  accessCodeId String
+  accessCode   AccessCode @relation(fields: [accessCodeId], references: [id], onDelete: Cascade)
+  usn          String
+  studentName  String
+  moduleId     String
+  orderId      String?
+  redeemedAt   DateTime   @default(now())
+
+  @@unique([accessCodeId, usn, moduleId])
+  @@index([accessCodeId])
+}
+
+model DownloadOrder {
+  id            String              @id @default(cuid())
+  orderToken    String              @unique
+  studentName   String
+  usn           String
+  branch        String
+  section       String
+  classLabel    String
+  labDate       String
+  labTime       String
+  moduleId      String
+  module        Module              @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  moduleTitle   String
+  priceInr      Int
+  amountPaidInr Int                 @default(0)
+  accessMethod  String              @default("UPI_UTR")
+  utrNumber     String              @default("")
+  codeUsed      String              @default("")
+  utrStatus     String              @default("ACCEPTED")
+  downloadCount Int                 @default(0)
+  deviceInfo    String              @default("")
+  ipAddress     String?
+  userAgent     String?
+  createdAt     DateTime            @default(now())
+  items         DownloadOrderItem[]
+
+  @@index([classLabel])
+  @@index([usn, moduleId])
+  @@index([utrNumber])
+  @@index([accessMethod])
+}
+
+model DownloadOrderItem {
+  id                String        @id @default(cuid())
+  orderId           String
+  order             DownloadOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  slotIndex         Int           @default(1)
+  templateId        String
+  templateLabel     String
+  generatedFilename String
+  downloadCount     Int           @default(0)
+
+  @@index([orderId])
+  @@index([templateId])
+}
+
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
