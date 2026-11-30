@@ -1060,5 +1060,308 @@
       };
     })();
   </script>
+
+  <!-- UPI_APP_PICKER_START -->
+  <style>
+    .upi-picker-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(18, 22, 29, 0.66);
+      backdrop-filter: blur(7px);
+      -webkit-backdrop-filter: blur(7px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100000;
+    }
+    .upi-picker-bg.open { display: flex; }
+    .upi-picker-card {
+      width: 100%;
+      max-width: 390px;
+      background: #ffffff;
+      border: 1px solid rgba(200, 160, 46, 0.45);
+      border-radius: 22px;
+      padding: 22px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+      color: #242933;
+    }
+    .upi-picker-card h3 { margin: 0 0 4px; font-size: 18px; font-weight: 800; }
+    .upi-picker-sub { margin: 0 0 14px; font-size: 12.5px; color: #57606f; }
+    .upi-app-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+      margin-bottom: 10px;
+    }
+    .upi-app-btn {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 11px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(36, 41, 51, 0.13);
+      background: #f8f9fb;
+      color: #242933;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: left;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+    .upi-app-btn:hover { transform: translateY(-1px); border-color: #c8a02e; background: #ffffff; }
+    .upi-app-btn.full { grid-column: 1 / -1; justify-content: center; background: #242933; color: #f5db84; border-color: #242933; }
+    .upi-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 800;
+      color: #ffffff;
+      flex-shrink: 0;
+    }
+    .upi-picker-hint {
+      margin: 8px 0 12px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: rgba(200, 160, 46, 0.11);
+      border: 1px solid rgba(200, 160, 46, 0.35);
+      font-size: 11.5px;
+      color: #5c4508;
+      line-height: 1.4;
+    }
+    .upi-picker-foot { display: flex; gap: 8px; }
+    .upi-picker-foot button {
+      flex: 1;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(36, 41, 51, 0.14);
+      background: #ffffff;
+      color: #242933;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+  </style>
+
+  <div id="upiPickerModal" class="upi-picker-bg" role="dialog" aria-modal="true" aria-label="Choose UPI App">
+    <div class="upi-picker-card">
+      <h3>Choose UPI App</h3>
+      <p id="upiPickerSub" class="upi-picker-sub">Select your UPI app to pay</p>
+      <div id="upiAppGrid" class="upi-app-grid"></div>
+      <div id="upiPickerHint" class="upi-picker-hint">
+        Your UPI ID is auto-copied when you pick an app. If GPay/PhonePe blocks direct links for personal UPI IDs, tap <strong>Show QR</strong> or paste the UPI ID directly.
+      </div>
+      <div class="upi-picker-foot">
+        <button id="upiPickerCopyBtn" type="button">Copy UPI ID</button>
+        <button id="upiPickerQrBtn" type="button">Show QR</button>
+        <button id="upiPickerCloseBtn" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const modal = document.getElementById("upiPickerModal");
+      const grid = document.getElementById("upiAppGrid");
+      const sub = document.getElementById("upiPickerSub");
+      const hint = document.getElementById("upiPickerHint");
+      const copyBtn = document.getElementById("upiPickerCopyBtn");
+      const qrBtn = document.getElementById("upiPickerQrBtn");
+      const closeBtn = document.getElementById("upiPickerCloseBtn");
+      const isAndroid = /Android/i.test(navigator.userAgent);
+      const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+      const isMobile = isAndroid || isIOS;
+
+      let currentCtx = { pa: "", pn: "SP", am: 0, tn: "Lab Portal" };
+
+      function extractPaymentContext(anchorEl) {
+        let pa = "";
+        let pn = "SP";
+        let am = 0;
+        let tn = "Lab Portal";
+        if (anchorEl && anchorEl.getAttribute("href")) {
+          try {
+            const rawHref = anchorEl.getAttribute("href");
+            const qIdx = rawHref.indexOf("?");
+            if (qIdx !== -1) {
+              const sp = new URLSearchParams(rawHref.slice(qIdx + 1));
+              if (sp.get("pa")) pa = sp.get("pa");
+              if (sp.get("pn")) pn = sp.get("pn");
+              if (sp.get("am")) am = Number(sp.get("am")) || 0;
+            }
+          } catch {}
+        }
+        if (!pa && typeof portalConfig !== "undefined" && portalConfig && portalConfig.settings) {
+          pa = portalConfig.settings.upiId || "";
+          pn = portalConfig.settings.upiName || pn;
+        }
+        if (!am && typeof selectedModule !== "undefined" && selectedModule && selectedModule.priceInr) {
+          am = Number(selectedModule.priceInr) || 0;
+        }
+        if (typeof selectedModule !== "undefined" && selectedModule && selectedModule.title) {
+          tn = selectedModule.title;
+        }
+        return { pa, pn, am, tn };
+      }
+
+      function buildQuery(ctx) {
+        const p = new URLSearchParams();
+        p.set("pa", ctx.pa);
+        p.set("pn", ctx.pn || "SP");
+        if (ctx.am > 0) p.set("am", String(ctx.am));
+        p.set("cu", "INR");
+        p.set("tn", ctx.tn || "Lab Portal");
+        return p.toString();
+      }
+
+      function getAppLinks(ctx) {
+        const qs = buildQuery(ctx);
+        const intentFor = (pkg, fallbackScheme) =>
+          isAndroid
+            ? "intent://pay?" + qs + "#Intent;scheme=upi;package=" + pkg + ";end"
+            : fallbackScheme;
+        return [
+          { id: "phonepe", name: "PhonePe", badge: "Pe", bg: "#5f259f", fg: "#ffffff", url: "phonepe://pay?" + qs },
+          { id: "gpay", name: "Google Pay", badge: "G", bg: "#1a73e8", fg: "#ffffff", url: isIOS ? ("tez://upi/pay?" + qs) : intentFor("com.google.android.apps.nbu.paisa.user", "tez://upi/pay?" + qs) },
+          { id: "paytm", name: "Paytm", badge: "Pm", bg: "#00baf2", fg: "#ffffff", url: "paytmmp://pay?" + qs },
+          { id: "fampay", name: "FamPay", badge: "Fm", bg: "#f5b400", fg: "#18181b", url: isAndroid ? intentFor("com.fampay.in", "upi://pay?" + qs) : "fampay://", copyHint: true },
+          { id: "bhim", name: "BHIM UPI", badge: "BH", bg: "#00796b", fg: "#ffffff", url: isIOS ? ("bhim://upi/pay?" + qs) : intentFor("in.org.npci.upiapp", "bhim://upi/pay?" + qs) },
+          { id: "cred", name: "CRED Pay", badge: "CR", bg: "#111827", fg: "#f5db84", url: isIOS ? ("credpay://upi/pay?" + qs) : intentFor("com.dreamplug.androidapp", "credpay://upi/pay?" + qs) },
+          { id: "other", name: "Other UPI App (System Chooser)", badge: "UPI", bg: "#c8a02e", fg: "#18181b", url: "upi://pay?" + qs, full: true }
+        ];
+      }
+
+      function openUpiPicker(anchorEl) {
+        currentCtx = extractPaymentContext(anchorEl);
+        if (!currentCtx.pa) {
+          alert("UPI ID is not configured yet. Ask admin to set it in /admin.");
+          return;
+        }
+        sub.textContent = (currentCtx.am > 0 ? "Pay Rs." + currentCtx.am + " to " : "Pay to ") + currentCtx.pa;
+        if (!isMobile) {
+          hint.innerHTML = "<strong>Desktop detected:</strong> UPI apps only open on phones. Tap <strong>Show QR</strong> below and scan with PhonePe, GPay, Paytm, or FamPay.";
+        } else {
+          hint.innerHTML = "Your UPI ID is auto-copied when you tap an app. If GPay/PhonePe blocks direct links for personal UPI IDs, tap <strong>Show QR</strong> or paste the copied UPI ID.";
+        }
+
+        grid.innerHTML = "";
+        for (const app of getAppLinks(currentCtx)) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "upi-app-btn" + (app.full ? " full" : "");
+          btn.innerHTML = "<span class=\"upi-dot\" style=\"background:" + app.bg + ";color:" + app.fg + "\">" + app.badge + "</span><span>" + app.name + "</span>";
+          btn.addEventListener("click", async () => {
+            try { await navigator.clipboard.writeText(currentCtx.pa); } catch {}
+            hint.innerHTML = app.copyHint && isIOS
+              ? "<strong>Opening FamPay...</strong> UPI ID (<code>" + currentCtx.pa + "</code>) copied! Paste it in FamPay to pay Rs." + currentCtx.am + "."
+              : "<strong>Opening " + app.name + "...</strong> UPI ID (<code>" + currentCtx.pa + "</code>) copied as backup.";
+            window.location.href = app.url;
+          });
+          grid.appendChild(btn);
+        }
+        modal.classList.add("open");
+      }
+
+      document.addEventListener("click", (ev) => {
+        const a = ev.target && ev.target.closest ? ev.target.closest("#openUpiLink, #directOpenUpiLink, #modalOpenUpiLink") : null;
+        if (!a) return;
+        ev.preventDefault();
+        openUpiPicker(a);
+      });
+
+      closeBtn.addEventListener("click", () => modal.classList.remove("open"));
+      modal.addEventListener("click", (ev) => {
+        if (ev.target === modal) modal.classList.remove("open");
+      });
+      document.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape") modal.classList.remove("open");
+      });
+      copyBtn.addEventListener("click", async () => {
+        if (!currentCtx.pa) return;
+        try {
+          await navigator.clipboard.writeText(currentCtx.pa);
+          copyBtn.textContent = "Copied!";
+          setTimeout(() => (copyBtn.textContent = "Copy UPI ID"), 2000);
+        } catch {
+          alert("UPI ID: " + currentCtx.pa);
+        }
+      });
+      qrBtn.addEventListener("click", () => {
+        modal.classList.remove("open");
+        const qrTrigger = document.getElementById("showQrDirectBtn");
+        if (qrTrigger) qrTrigger.click();
+        else {
+          const qrModal = document.getElementById("qrDirectModal");
+          if (qrModal) qrModal.classList.add("open");
+        }
+      });
+    })();
+  </script>
+  <!-- UPI_APP_PICKER_END -->
+
+  <!-- AUTO_DOWNLOAD_START -->
+  <script>
+    (function () {
+      const prevFetch = window.fetch.bind(window);
+      let activeRunId = 0;
+
+      function triggerFileDownload(url, filename) {
+        const a = document.createElement("a");
+        a.href = url;
+        if (filename) a.setAttribute("download", filename);
+        a.rel = "noopener";
+        a.style.display = "none";
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          if (a.parentNode) a.parentNode.removeChild(a);
+        }, 2000);
+      }
+
+      function scheduleAutoDownload(files) {
+        if (!Array.isArray(files) || files.length === 0) return;
+        const runId = ++activeRunId;
+        const total = files.length;
+        const statusEl = document.getElementById("statusMsg");
+
+        files.forEach((file, idx) => {
+          const delayMs = 150 + idx * 1200;
+          setTimeout(() => {
+            if (runId !== activeRunId) return;
+            if (!file || !file.downloadUrl) return;
+            triggerFileDownload(file.downloadUrl, file.filename || "");
+            if (statusEl) {
+              statusEl.className = "status-msg ok";
+              if (total === 1) {
+                statusEl.textContent = "Verified! Download started automatically. If blocked (iPhone/WhatsApp), tap the button below.";
+              } else if (idx + 1 < total) {
+                statusEl.textContent = "Verified! Auto-downloading file " + (idx + 1) + " of " + total + "...";
+              } else {
+                statusEl.textContent = "Verified! Started auto-download for all " + total + " PDFs. If your browser blocked any file, tap the buttons below.";
+              }
+            }
+          }, delayMs);
+        });
+      }
+
+      window.fetch = async function (input, init) {
+        const res = await prevFetch(input, init);
+        const url = typeof input === "string" ? input : (input && input.url) || "";
+        if (url.includes("/api/orders/unlock") && res && res.ok && res.status === 200) {
+          res.clone().json().then((data) => {
+            if (data && data.ok && Array.isArray(data.files) && data.files.length > 0) {
+              scheduleAutoDownload(data.files);
+            }
+          }).catch(() => {});
+        }
+        return res;
+      };
+    })();
+  </script>
+  <!-- AUTO_DOWNLOAD_END -->
 </body>
 </html>
