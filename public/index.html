@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MATLAB Lab Portal</title>
+  <style>
+    :root {
+      --bg: #f4f5f7;
+      --surface: rgba(255, 255, 255, 0.86);
+      --gunmetal: #2f3542;
+      --gunmetal-soft: #57606f;
+      --gold: #c59b27;
+      --gold-dark: #9e7b18;
+      --border: rgba(47, 53, 66, 0.12);
+      --danger: #b91c1c;
+      --success: #15803d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--gunmetal);
+      background:
+        radial-gradient(circle at 12% 10%, rgba(197, 155, 39, 0.14), transparent 36%),
+        radial-gradient(circle at 88% 85%, rgba(47, 53, 66, 0.1), transparent 40%),
+        var(--bg);
+      padding: 24px 14px 48px;
+    }
+    .wrap {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--gunmetal), #1e222b);
+      border: 1px solid rgba(197, 155, 39, 0.6);
+      color: #f3d778;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .admin-link {
+      font-size: 12px;
+      color: var(--gunmetal-soft);
+      text-decoration: none;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.65);
+    }
+    .card {
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 22px;
+      box-shadow: 0 14px 36px rgba(47, 53, 66, 0.08);
+      margin-bottom: 16px;
+    }
+    h2 {
+      margin: 0 0 14px;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .modules-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+    }
+    .mod-card {
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      background: #ffffff;
+      cursor: pointer;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .mod-card.selected {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 3px rgba(197, 155, 39, 0.18);
+    }
+    .mod-card.disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .mod-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .mod-title {
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .price-pill {
+      background: linear-gradient(135deg, #d4af37, #b0891c);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .mod-desc {
+      margin: 0 0 10px;
+      font-size: 12.5px;
+      color: var(--gunmetal-soft);
+      line-height: 1.45;
+    }
+    .mod-meta {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 11px;
+    }
+    .tag {
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: #f1f2f6;
+      color: var(--gunmetal);
+      font-weight: 600;
+    }
+    .tag.warn {
+      background: #fef3c7;
+      color: #92400e;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 540px) {
+      .form-grid { grid-template-columns: 1fr; }
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--gunmetal-soft);
+      margin-bottom: 5px;
+    }
+    input, select {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      font-size: 14px;
+      background: #ffffff;
+      color: var(--gunmetal);
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--gold);
+      box-shadow: 0 0 0 3px rgba(197, 155, 39, 0.16);
+    }
+    .pay-box {
+      border: 1px solid rgba(197, 155, 39, 0.45);
+      background: rgba(255, 252, 242, 0.9);
+      border-radius: 14px;
+      padding: 16px;
+      margin-top: 14px;
+    }
+    .pay-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .pay-amount {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--gunmetal);
+    }
+    .qr-wrap {
+      text-align: center;
+      margin: 10px 0 12px;
+    }
+    .qr-wrap img {
+      width: 195px;
+      height: 195px;
+      object-fit: contain;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+    }
+    .upi-actions {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .btn-outline {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--gunmetal);
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      text-align: center;
+      cursor: pointer;
+    }
+    .btn-primary {
+      width: 100%;
+      margin-top: 14px;
+      padding: 13px 16px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--gunmetal), #1d2129);
+      color: #f7df8b;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-primary:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .status-msg {
+      margin-top: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      min-height: 18px;
+    }
+    .status-msg.err { color: var(--danger); }
+    .status-msg.ok { color: var(--success); }
+    .download-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .dl-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+    }
+    .dl-name {
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .dl-sub {
+      font-size: 12px;
+      color: var(--gunmetal-soft);
+    }
+    .dl-btn {
+      padding: 9px 14px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #d4af37, #b0891c);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 13px;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-mark">SP</div>
+        <span>MATLAB Lab Portal</span>
+      </div>
+      <a href="/admin" class="admin-link">Admin</a>
+    </div>
+
+    <div class="card">
+      <h2>1. Select Homework Module</h2>
+      <div id="modulesGrid" class="modules-grid">Loading modules...</div>
+    </div>
+
+    <div class="card">
+      <h2>2. Enter Student Details</h2>
+      <form id="orderForm">
+        <div class="form-grid">
+          <div>
+            <label for="studentName">Full Name</label>
+            <input id="studentName" required placeholder="e.g. Sparsh Bothara" />
+          </div>
+          <div>
+            <label for="usn">USN</label>
+            <input id="usn" required placeholder="e.g. 26BTRCN216" style="text-transform:uppercase" />
+          </div>
+          <div>
+            <label for="branch">Branch</label>
+            <input id="branch" required placeholder="e.g. CSE-General" />
+          </div>
+          <div>
+            <label for="section">Section / Class</label>
+            <input id="section" required placeholder="e.g. B" style="text-transform:uppercase" />
+          </div>
+          <div>
+            <label for="labDate">Date</label>
+            <input id="labDate" required placeholder="e.g. 25th November 2026" />
+          </div>
+          <div>
+            <label for="labTime">Time</label>
+            <input id="labTime" required placeholder="e.g. 9:00 AM-11:00 AM" />
+          </div>
+        </div>
+
+        <div id="paymentBox" class="pay-box hidden">
+          <div class="pay-top">
+            <span style="font-size:13px;font-weight:700;color:var(--gunmetal-soft)">UPI Payment</span>
+            <span id="payAmount" class="pay-amount">₹20</span>
+          </div>
+          <div id="qrWrap" class="qr-wrap hidden">
+            <img id="qrImg" alt="UPI QR" />
+          </div>
+          <div class="upi-actions">
+            <button id="copyUpiBtn" type="button" class="btn-outline">Copy UPI ID</button>
+            <a id="openUpiLink" href="#" class="btn-outline">Open UPI App</a>
+          </div>
+          <div>
+            <label for="utrNumber">12-Digit UPI UTR / Reference Number</label>
+            <input id="utrNumber" inputmode="numeric" maxlength="12" placeholder="Enter 12-digit UTR number" />
+          </div>
+        </div>
+
+        <button id="submitBtn" class="btn-primary" type="submit">Verify & Prepare Download</button>
+        <div id="statusMsg" class="status-msg"></div>
+      </form>
+    </div>
+
+    <div id="downloadCard" class="card hidden">
+      <h2>3. Your Personalized PDFs Are Ready</h2>
+      <p id="downloadNote" style="margin:0;font-size:13px;color:var(--gunmetal-soft)"></p>
+      <div id="downloadList" class="download-list"></div>
+    </div>
+  </div>
+
+  <script>
+    let portalConfig = null;
+    let selectedModule = null;
+
+    const modulesGrid = document.getElementById("modulesGrid");
+    const paymentBox = document.getElementById("paymentBox");
+    const payAmount = document.getElementById("payAmount");
+    const qrWrap = document.getElementById("qrWrap");
+    const qrImg = document.getElementById("qrImg");
+    const copyUpiBtn = document.getElementById("copyUpiBtn");
+    const openUpiLink = document.getElementById("openUpiLink");
+    const utrInput = document.getElementById("utrNumber");
+    const statusMsg = document.getElementById("statusMsg");
+    const submitBtn = document.getElementById("submitBtn");
+    const downloadCard = document.getElementById("downloadCard");
+    const downloadList = document.getElementById("downloadList");
+    const downloadNote = document.getElementById("downloadNote");
+
+    function setStatus(text, type) {
+      statusMsg.textContent = text;
+      statusMsg.className = "status-msg " + (type || "");
+    }
+
+    function updatePaymentUI() {
+      if (!selectedModule || !portalConfig) return;
+      if (selectedModule.priceInr > 0) {
+        paymentBox.classList.remove("hidden");
+        payAmount.textContent = "₹" + selectedModule.priceInr;
+        const upiId = portalConfig.settings.upiId || "";
+        const upiName = portalConfig.settings.upiName || "SP";
+        openUpiLink.href = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(upiName)}&am=${selectedModule.priceInr}&cu=INR`;
+        utrInput.required = true;
+      } else {
+        paymentBox.classList.add("hidden");
+        utrInput.required = false;
+      }
+      downloadCard.classList.add("hidden");
+      setStatus("", "");
+    }
+
+    function renderModules() {
+      modulesGrid.innerHTML = "";
+      if (!portalConfig.modules.length) {
+        modulesGrid.textContent = "No active modules available right now.";
+        return;
+      }
+      for (const mod of portalConfig.modules) {
+        const card = document.createElement("div");
+        card.className = "mod-card" + (!mod.ready ? " disabled" : "") + (selectedModule?.id === mod.id ? " selected" : "");
+        card.innerHTML = `
+          <div class="mod-head">
+            <div class="mod-title"></div>
+            <span class="price-pill">${mod.priceInr > 0 ? "₹" + mod.priceInr : "FREE"}</span>
+          </div>
+          <p class="mod-desc"></p>
+          <div class="mod-meta">
+            <span class="tag">${mod.filesPerDownload > 1 ? "Set of " + mod.filesPerDownload + " PDFs" : "1 Random PDF"}</span>
+            <span class="tag ${mod.ready ? "" : "warn"}">${mod.ready ? "Available" : "Uploading Soon"}</span>
+          </div>
+        `;
+        card.querySelector(".mod-title").textContent = mod.title;
+        card.querySelector(".mod-desc").textContent = mod.description || "Personalized MATLAB Lab PDF";
+        if (mod.ready) {
+          card.addEventListener("click", () => {
+            selectedModule = mod;
+            renderModules();
+            updatePaymentUI();
+          });
+        }
+        modulesGrid.appendChild(card);
+      }
+    }
+
+    async function init() {
+      try {
+        const res = await fetch("/api/public/config", { cache: "no-store" });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error);
+        portalConfig = data;
+
+        document.getElementById("branch").value = data.settings.defaultBranch || "CSE-General";
+        document.getElementById("labDate").value = data.settings.defaultDate || "";
+        document.getElementById("labTime").value = data.settings.defaultTime || "";
+
+        if (data.settings.qrImageDataUrl) {
+          qrImg.src = data.settings.qrImageDataUrl;
+          qrWrap.classList.remove("hidden");
+        }
+
+        selectedModule = data.modules.find((m) => m.ready) || null;
+        renderModules();
+        updatePaymentUI();
+      } catch (err) {
+        modulesGrid.textContent = "Failed to load modules. Please refresh.";
+      }
+    }
+
+    copyUpiBtn.addEventListener("click", async () => {
+      const upiId = portalConfig?.settings?.upiId || "";
+      if (!upiId) return;
+      try {
+        await navigator.clipboard.writeText(upiId);
+        copyUpiBtn.textContent = "Copied: " + upiId;
+        setTimeout(() => (copyUpiBtn.textContent = "Copy UPI ID"), 2000);
+      } catch {
+        alert("UPI ID: " + upiId);
+      }
+    });
+
+    document.getElementById("orderForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!selectedModule || !selectedModule.ready) {
+        setStatus("Please select an available module.", "err");
+        return;
+      }
+
+      const payload = {
+        moduleId: selectedModule.id,
+        studentName: document.getElementById("studentName").value.trim(),
+        usn: document.getElementById("usn").value.trim().toUpperCase(),
+        branch: document.getElementById("branch").value.trim(),
+        section: document.getElementById("section").value.trim().toUpperCase(),
+        labDate: document.getElementById("labDate").value.trim(),
+        labTime: document.getElementById("labTime").value.trim(),
+        utrNumber: utrInput.value.trim()
+      };
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Verifying...";
+      setStatus("", "");
+
+      try {
+        const res = await fetch("/api/orders/unlock", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          setStatus(data.error || "Verification failed.", "err");
+          return;
+        }
+
+        setStatus(
+          data.resumed
+            ? "Existing unlock restored for your USN."
+            : "Verified! Tap each button below to download.",
+          "ok"
+        );
+
+        downloadList.innerHTML = "";
+        for (const f of data.files) {
+          const item = document.createElement("div");
+          item.className = "dl-item";
+          item.innerHTML = `
+            <div>
+              <div class="dl-name"></div>
+              <div class="dl-sub"></div>
+            </div>
+            <a class="dl-btn" download>Download PDF</a>
+          `;
+          item.querySelector(".dl-name").textContent = f.slotLabel;
+          item.querySelector(".dl-sub").textContent = f.filename;
+          item.querySelector(".dl-btn").href = f.downloadUrl;
+          downloadList.appendChild(item);
+        }
+
+        downloadNote.textContent =
+          data.files.length > 1
+            ? "Tap each file one by one to save both PDFs cleanly on mobile."
+            : "Your random variant has been locked and stamped with your details.";
+        downloadCard.classList.remove("hidden");
+        downloadCard.scrollIntoView({ behavior: "smooth" });
+      } catch {
+        setStatus("Network error. Please retry.", "err");
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Verify & Prepare Download";
+      }
+    });
+
+    init();
+  </script>
+</body>
+</html>

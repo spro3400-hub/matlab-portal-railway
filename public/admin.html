@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin — MATLAB Lab Portal</title>
+  <style>
+    :root {
+      --bg: #f4f5f7;
+      --surface: #ffffff;
+      --gunmetal: #2f3542;
+      --muted: #57606f;
+      --gold: #c59b27;
+      --border: #e2e5ec;
+      --danger: #dc2626;
+      --success: #16a34a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--gunmetal);
+      padding: 20px 16px 60px;
+    }
+    .container { max-width: 1140px; margin: 0 auto; }
+    .login-card {
+      max-width: 380px;
+      margin: 90px auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px;
+      box-shadow: 0 14px 36px rgba(47, 53, 66, 0.08);
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .header h1 { margin: 0; font-size: 20px; }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .tab-btn {
+      padding: 9px 15px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--gunmetal);
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--gunmetal);
+      color: #f3d778;
+      border-color: var(--gunmetal);
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .kpi-val { font-size: 26px; font-weight: 800; margin-top: 4px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 16px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+    .field { flex: 1; min-width: 170px; }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid #d1d5db;
+      border-radius: 9px;
+      font-size: 13.5px;
+      font-family: inherit;
+    }
+    .btn {
+      padding: 9px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--gunmetal);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+    }
+    .btn-dark { background: var(--gunmetal); color: #f3d778; border-color: var(--gunmetal); }
+    .btn-gold { background: linear-gradient(135deg, #d4af37, #b0891c); color: #ffffff; border: none; }
+    .btn-danger { background: #fef2f2; color: var(--danger); border-color: #fecaca; }
+    .btn-sm { padding: 5px 9px; font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: middle;
+    }
+    th { font-size: 11.5px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.03em; }
+    .table-wrap { overflow-x: auto; }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .pill.ACCEPTED { background: #e0f2fe; color: #0369a1; }
+    .pill.VERIFIED { background: #dcfce7; color: #166534; }
+    .pill.FLAGGED { background: #fee2e2; color: #991b1b; }
+    .bar-bg { width: 110px; height: 8px; border-radius: 999px; background: #e5e7eb; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--gold); }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div id="loginView" class="login-card">
+    <h2 style="margin:0 0 8px">Admin Sign In</h2>
+    <p style="margin:0 0 16px;font-size:13px;color:var(--muted)">Enter your Railway ADMIN_PASSWORD to manage modules, PDFs, and Excel logs.</p>
+    <form id="loginForm">
+      <label for="adminPass">Password</label>
+      <input id="adminPass" type="password" required />
+      <button type="submit" class="btn btn-dark" style="width:100%;margin-top:12px">Sign In</button>
+      <div id="loginErr" style="margin-top:8px;font-size:12.5px;color:var(--danger)"></div>
+    </form>
+  </div>
+
+  <div id="dashView" class="container hidden">
+    <div class="header">
+      <h1>Admin Dashboard — MATLAB Lab Portal</h1>
+      <div class="row">
+        <a href="/api/admin/export-excel" class="btn btn-gold">Download Full Excel (.xlsx)</a>
+        <a href="/" class="btn">Student View</a>
+        <button id="logoutBtn" class="btn">Logout</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="analytics">Analytics & Class Downloads</button>
+      <button class="tab-btn" data-tab="modules">Modules & Pricing</button>
+      <button class="tab-btn" data-tab="pdfs">PDF Pool (Random Selection)</button>
+      <button class="tab-btn" data-tab="settings">UPI & Portal Settings</button>
+    </div>
+
+    <section id="tab-analytics">
+      <div class="kpi-grid">
+        <div class="kpi"><div class="kpi-label">Total Unlocks / Orders</div><div id="kOrders" class="kpi-val">0</div></div>
+        <div class="kpi"><div class="kpi-label">Total PDF Downloads</div><div id="kDownloads" class="kpi-val">0</div></div>
+        <div class="kpi"><div class="kpi-label">Unique Students (USN)</div><div id="kStudents" class="kpi-val">0</div></div>
+        <div class="kpi"><div class="kpi-label">Recorded Revenue</div><div id="kRevenue" class="kpi-val">₹0</div></div>
+        <div class="kpi"><div class="kpi-label">Flagged UTRs</div><div id="kFlagged" class="kpi-val">0</div></div>
+      </div>
+
+      <div class="card">
+        <h2>Total Downloads by Class</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Class</th>
+                <th>Orders</th>
+                <th>Unique Students</th>
+                <th>Total File Downloads</th>
+                <th>Revenue</th>
+                <th>Share</th>
+                <th>Export</th>
+              </tr>
+            </thead>
+            <tbody id="classTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="header" style="margin-bottom:10px">
+          <h2 style="margin:0">Who Downloaded What (Audit Log)</h2>
+          <div class="row">
+            <select id="filterClass" style="width:200px"><option value="">All Classes</option></select>
+            <input id="searchOrders" placeholder="Search Name / USN / UTR..." style="width:220px" />
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Student</th>
+                <th>Class</th>
+                <th>Module</th>
+                <th>Selected PDF(s)</th>
+                <th>Price</th>
+                <th>UTR</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="ordersTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-modules" class="hidden">
+      <div class="card">
+        <h2>Create New Homework Module</h2>
+        <form id="createModuleForm">
+          <div class="row">
+            <div class="field"><label>Module Title</label><input id="mTitle" required placeholder="e.g. Module 2 - Lab 3" /></div>
+            <div class="field" style="max-width:140px"><label>Price (₹)</label><input id="mPrice" type="number" min="0" value="20" required /></div>
+            <div class="field" style="max-width:180px">
+              <label>PDFs per Download</label>
+              <select id="mFiles">
+                <option value="1">1 (Single Random PDF)</option>
+                <option value="2">2 (Set of 2 PDFs)</option>
+                <option value="3">3 (Set of 3 PDFs)</option>
+              </select>
+            </div>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <div class="field"><label>Description</label><input id="mDesc" placeholder="Short description shown to students" /></div>
+            <div class="field"><label>Slot Labels (comma-separated for Sets)</label><input id="mSlots" placeholder="e.g. Lab-1 Exercises PDF, Lab-2 Application PDF" /></div>
+            <button type="submit" class="btn btn-dark">Add Module</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Existing Modules</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Price (₹)</th>
+                <th>Set Size</th>
+                <th>PDF Pool</th>
+                <th>Orders</th>
+                <th>Visible</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="modulesTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-pdfs" class="hidden">
+      <div class="card">
+        <h2>Upload PDFs into Random Selection Pool</h2>
+        <form id="uploadPdfForm">
+          <div class="row">
+            <div class="field">
+              <label>Target Module</label>
+              <select id="uModule" required></select>
+            </div>
+            <div class="field" style="max-width:210px">
+              <label>Target Slot</label>
+              <select id="uSlot"></select>
+            </div>
+            <div class="field">
+              <label>Label Prefix (Optional)</label>
+              <input id="uLabel" placeholder="e.g. Lab-1 Exercises Variant" />
+            </div>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <div class="field">
+              <label>Select 1 or More PDF Files</label>
+              <input id="uFiles" type="file" accept="application/pdf,.pdf" multiple required />
+            </div>
+            <div class="field" style="max-width:260px">
+              <label style="display:flex;align-items:center;gap:6px;margin-top:20px;cursor:pointer">
+                <input id="uStamp" type="checkbox" checked style="width:auto" />
+                Stamp Page 1 Header (Name/USN/etc.)
+              </label>
+            </div>
+            <button id="uSubmit" type="submit" class="btn btn-gold">Upload PDF(s)</button>
+          </div>
+          <div id="uploadMsg" style="margin-top:8px;font-size:13px;font-weight:600"></div>
+        </form>
+      </div>
+
+      <div id="pdfPoolsContainer"></div>
+    </section>
+
+    <section id="tab-settings" class="hidden">
+      <div class="card">
+        <h2>UPI & Default Form Settings</h2>
+        <form id="settingsForm">
+          <div class="row">
+            <div class="field"><label>UPI ID</label><input id="sUpiId" placeholder="yourupi@bank" /></div>
+            <div class="field"><label>Payee Display Name</label><input id="sUpiName" placeholder="SP" /></div>
+            <div class="field"><label>Default Branch</label><input id="sBranch" /></div>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <div class="field"><label>Default Lab Date</label><input id="sDate" /></div>
+            <div class="field"><label>Default Lab Time</label><input id="sTime" /></div>
+            <button type="submit" class="btn btn-dark">Save Settings</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>UPI QR Code Image</h2>
+        <div class="row">
+          <div class="field"><label>Upload QR Image (PNG / JPG)</label><input id="qrFile" type="file" accept="image/png,image/jpeg,image/webp" /></div>
+          <button id="qrUploadBtn" class="btn btn-gold" type="button">Upload QR</button>
+        </div>
+        <div id="qrPreviewWrap" style="margin-top:14px"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    let cachedStats = null;
+    let cachedModules = [];
+
+    const loginView = document.getElementById("loginView");
+    const dashView = document.getElementById("dashView");
+
+    function showTab(name) {
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+      ["analytics", "modules", "pdfs", "settings"].forEach((t) => {
+        document.getElementById("tab-" + t).classList.toggle("hidden", t !== name);
+      });
+    }
+
+    document.querySelectorAll(".tab-btn").forEach((b) => {
+      b.addEventListener("click", () => showTab(b.dataset.tab));
+    });
+
+    async function api(url, opts) {
+      const res = await fetch(url, opts);
+      if (res.status === 401) {
+        dashView.classList.add("hidden");
+        loginView.classList.remove("hidden");
+        throw new Error("Unauthorized");
+      }
+      return res.json();
+    }
+
+    async function loadAll() {
+      const [stats, mods, sets] = await Promise.all([
+        api("/api/admin/stats"),
+        api("/api/admin/modules"),
+        api("/api/admin/settings")
+      ]);
+      cachedStats = stats;
+      cachedModules = mods.modules || [];
+      renderStats();
+      renderModules();
+      renderPdfPools();
+      renderSettings(sets.settings || {});
+    }
+
+    function renderStats() {
+      const s = cachedStats.summary;
+      document.getElementById("kOrders").textContent = s.totalOrders;
+      document.getElementById("kDownloads").textContent = s.totalFileDownloads;
+      document.getElementById("kStudents").textContent = s.uniqueStudents;
+      document.getElementById("kRevenue").textContent = "₹" + s.totalRevenue;
+      document.getElementById("kFlagged").textContent = s.flaggedCount;
+
+      const cBody = document.getElementById("classTableBody");
+      cBody.innerHTML = "";
+      const filterSel = document.getElementById("filterClass");
+      const prevFilter = filterSel.value;
+      filterSel.innerHTML = '<option value="">All Classes</option>';
+
+      for (const c of cachedStats.byClass) {
+        const opt = document.createElement("option");
+        opt.value = c.classLabel;
+        opt.textContent = `${c.classLabel} (${c.orders})`;
+        filterSel.appendChild(opt);
+
+        const pct = s.totalOrders ? Math.round((c.orders / s.totalOrders) * 100) : 0;
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><strong>${c.classLabel}</strong></td>
+          <td>${c.orders}</td>
+          <td>${c.uniqueStudents}</td>
+          <td>${c.fileDownloads}</td>
+          <td>₹${c.revenue}</td>
+          <td><div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div></td>
+          <td><a class="btn btn-sm" href="/api/admin/export-excel?classLabel=${encodeURIComponent(c.classLabel)}">Excel</a></td>
+        `;
+        cBody.appendChild(tr);
+      }
+      filterSel.value = prevFilter;
+      renderOrdersTable();
+    }
+
+    function renderOrdersTable() {
+      const cls = document.getElementById("filterClass").value;
+      const q = document.getElementById("searchOrders").value.trim().toLowerCase();
+      const body = document.getElementById("ordersTableBody");
+      body.innerHTML = "";
+
+      const filtered = (cachedStats?.orders || []).filter((o) => {
+        if (cls && o.classLabel !== cls) return false;
+        if (q) {
+          const hay = `${o.studentName} ${o.usn} ${o.utrNumber} ${o.moduleTitle}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      for (const o of filtered) {
+        const dt = new Date(o.createdAt).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+        const variants = o.items.map((i) => i.templateLabel).join(", ");
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${dt}</td>
+          <td><strong>${o.studentName}</strong><br><span style="font-size:11.5px;color:var(--muted)">${o.usn}</span></td>
+          <td>${o.classLabel}</td>
+          <td>${o.moduleTitle}</td>
+          <td style="font-size:12px">${variants}</td>
+          <td>₹${o.priceInr}</td>
+          <td style="font-family:monospace">${o.utrNumber}</td>
+          <td><span class="pill ${o.utrStatus}">${o.utrStatus}</span></td>
+          <td>
+            <button class="btn btn-sm" onclick="setOrderStatus('${o.id}','VERIFIED')">Verify</button>
+            <button class="btn btn-sm btn-danger" onclick="setOrderStatus('${o.id}','FLAGGED')">Flag</button>
+          </td>
+        `;
+        body.appendChild(tr);
+      }
+    }
+
+    window.setOrderStatus = async (id, utrStatus) => {
+      await api(`/api/admin/orders/${id}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ utrStatus })
+      });
+      await loadAll();
+    };
+
+    function renderModules() {
+      const body = document.getElementById("modulesTableBody");
+      body.innerHTML = "";
+      const uMod = document.getElementById("uModule");
+      const prevMod = uMod.value;
+      uMod.innerHTML = "";
+
+      for (const m of cachedModules) {
+        const opt = document.createElement("option");
+        opt.value = m.id;
+        opt.textContent = `${m.title} (Set of ${m.filesPerDownload})`;
+        uMod.appendChild(opt);
+
+        const activePool = m.templates.filter((t) => t.isActive).length;
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><strong>${m.title}</strong><br><span style="font-size:11.5px;color:var(--muted)">${m.description || ""}</span></td>
+          <td><input type="number" min="0" value="${m.priceInr}" style="width:82px" onchange="updateModulePrice('${m.id}', this.value)" /></td>
+          <td>${m.filesPerDownload} PDF(s)</td>
+          <td>${activePool} active / ${m.templates.length} total</td>
+          <td>${m._count?.orders || 0}</td>
+          <td><input type="checkbox" ${m.isActive ? "checked" : ""} style="width:auto" onchange="toggleModuleActive('${m.id}', this.checked)" /></td>
+          <td><button class="btn btn-sm btn-danger" onclick="deleteModule('${m.id}')">Delete</button></td>
+        `;
+        body.appendChild(tr);
+      }
+
+      if (prevMod && cachedModules.some((m) => m.id === prevMod)) uMod.value = prevMod;
+      updateUploadSlots();
+    }
+
+    function updateUploadSlots() {
+      const modId = document.getElementById("uModule").value;
+      const mod = cachedModules.find((m) => m.id === modId);
+      const uSlot = document.getElementById("uSlot");
+      uSlot.innerHTML = "";
+      if (!mod) return;
+      const labels = Array.isArray(mod.slotLabels) ? mod.slotLabels : [];
+      for (let i = 1; i <= mod.filesPerDownload; i++) {
+        const opt = document.createElement("option");
+        opt.value = String(i);
+        opt.textContent = `Slot ${i}: ${labels[i - 1] || "PDF " + i}`;
+        uSlot.appendChild(opt);
+      }
+    }
+    document.getElementById("uModule").addEventListener("change", updateUploadSlots);
+
+    window.updateModulePrice = async (id, val) => {
+      await api(`/api/admin/modules/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ priceInr: Number(val) })
+      });
+      await loadAll();
+    };
+
+    window.toggleModuleActive = async (id, isActive) => {
+      await api(`/api/admin/modules/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive })
+      });
+      await loadAll();
+    };
+
+    window.deleteModule = async (id) => {
+      if (!confirm("Delete this module and all its uploaded PDFs and orders?")) return;
+      await api(`/api/admin/modules/${id}`, { method: "DELETE" });
+      await loadAll();
+    };
+
+    function renderPdfPools() {
+      const wrap = document.getElementById("pdfPoolsContainer");
+      wrap.innerHTML = "";
+      for (const m of cachedModules) {
+        const card = document.createElement("div");
+        card.className = "card";
+        const labels = Array.isArray(m.slotLabels) ? m.slotLabels : [];
+        let rows = "";
+        for (const t of m.templates) {
+          const kb = Math.round(t.fileSize / 1024);
+          rows += `
+            <tr>
+              <td>Slot ${t.slotIndex} (${labels[t.slotIndex - 1] || "PDF"})</td>
+              <td><strong>${t.label}</strong><br><span style="font-size:11.5px;color:var(--muted)">${t.originalFilename} (${kb} KB)</span></td>
+              <td><input type="checkbox" ${t.stampEnabled ? "checked" : ""} style="width:auto" onchange="updateTpl('${t.id}', {stampEnabled:this.checked})" /></td>
+              <td><input type="checkbox" ${t.isActive ? "checked" : ""} style="width:auto" onchange="updateTpl('${t.id}', {isActive:this.checked})" /></td>
+              <td>
+                <a class="btn btn-sm" target="_blank" href="/api/admin/templates/${t.id}/preview">Preview Stamp</a>
+                <button class="btn btn-sm btn-danger" onclick="deleteTpl('${t.id}')">Remove</button>
+              </td>
+            </tr>
+          `;
+        }
+        card.innerHTML = `
+          <h2>${m.title} — Random Pool (${m.templates.length} PDFs)</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Slot</th><th>Template</th><th>Stamp Header</th><th>Active</th><th>Actions</th></tr>
+              </thead>
+              <tbody>${rows || '<tr><td colspan="5" style="color:var(--muted)">No PDFs uploaded yet for this module.</td></tr>'}</tbody>
+            </table>
+          </div>
+        `;
+        wrap.appendChild(card);
+      }
+    }
+
+    window.updateTpl = async (id, body) => {
+      await api(`/api/admin/templates/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      await loadAll();
+    };
+
+    window.deleteTpl = async (id) => {
+      if (!confirm("Remove this PDF from the random pool?")) return;
+      await api(`/api/admin/templates/${id}`, { method: "DELETE" });
+      await loadAll();
+    };
+
+    function renderSettings(s) {
+      document.getElementById("sUpiId").value = s.upi_id || "";
+      document.getElementById("sUpiName").value = s.upi_name || "";
+      document.getElementById("sBranch").value = s.default_branch || "";
+      document.getElementById("sDate").value = s.default_date || "";
+      document.getElementById("sTime").value = s.default_time || "";
+      const preview = document.getElementById("qrPreviewWrap");
+      preview.innerHTML = s.qr_image_data_url
+        ? `<img src="${s.qr_image_data_url}" style="width:180px;height:180px;object-fit:contain;border:1px solid var(--border);border-radius:10px" />`
+        : '<span style="font-size:12.5px;color:var(--muted)">No QR image uploaded yet.</span>';
+    }
+
+    document.getElementById("filterClass").addEventListener("change", renderOrdersTable);
+    document.getElementById("searchOrders").addEventListener("input", renderOrdersTable);
+
+    document.getElementById("createModuleForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const slotLabels = document.getElementById("mSlots").value.split(",").map((s) => s.trim()).filter(Boolean);
+      await api("/api/admin/modules", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: document.getElementById("mTitle").value.trim(),
+          description: document.getElementById("mDesc").value.trim(),
+          priceInr: Number(document.getElementById("mPrice").value),
+          filesPerDownload: Number(document.getElementById("mFiles").value),
+          slotLabels
+        })
+      });
+      e.target.reset();
+      await loadAll();
+    });
+
+    document.getElementById("uploadPdfForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const modId = document.getElementById("uModule").value;
+      const files = document.getElementById("uFiles").files;
+      if (!modId || !files.length) return;
+      const fd = new FormData();
+      fd.append("slotIndex", document.getElementById("uSlot").value);
+      fd.append("label", document.getElementById("uLabel").value.trim());
+      fd.append("stampEnabled", String(document.getElementById("uStamp").checked));
+      for (const f of files) fd.append("pdfs", f);
+
+      const msg = document.getElementById("uploadMsg");
+      const btn = document.getElementById("uSubmit");
+      btn.disabled = true;
+      msg.textContent = "Uploading PDF(s)...";
+      try {
+        const data = await api(`/api/admin/modules/${modId}/templates`, { method: "POST", body: fd });
+        if (!data.ok) throw new Error(data.error);
+        msg.textContent = `Uploaded ${data.templates.length} PDF(s) into random pool.`;
+        msg.style.color = "var(--success)";
+        document.getElementById("uFiles").value = "";
+        document.getElementById("uLabel").value = "";
+        await loadAll();
+      } catch (err) {
+        msg.textContent = err.message || "Upload failed.";
+        msg.style.color = "var(--danger)";
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("settingsForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await api("/api/admin/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          upi_id: document.getElementById("sUpiId").value,
+          upi_name: document.getElementById("sUpiName").value,
+          default_branch: document.getElementById("sBranch").value,
+          default_date: document.getElementById("sDate").value,
+          default_time: document.getElementById("sTime").value
+        })
+      });
+      alert("Settings saved.");
+      await loadAll();
+    });
+
+    document.getElementById("qrUploadBtn").addEventListener("click", async () => {
+      const f = document.getElementById("qrFile").files[0];
+      if (!f) return alert("Choose a QR image first.");
+      const fd = new FormData();
+      fd.append("qr", f);
+      await api("/api/admin/settings/qr", { method: "POST", body: fd });
+      await loadAll();
+    });
+
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      document.getElementById("loginErr").textContent = "";
+      const res = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: document.getElementById("adminPass").value })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        document.getElementById("loginErr").textContent = data.error || "Login failed.";
+        return;
+      }
+      loginView.classList.add("hidden");
+      dashView.classList.remove("hidden");
+      await loadAll();
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      await fetch("/api/admin/logout", { method: "POST" });
+      dashView.classList.add("hidden");
+      loginView.classList.remove("hidden");
+    });
+
+    (async () => {
+      const res = await fetch("/api/admin/me");
+      const data = await res.json();
+      if (data.authenticated) {
+        loginView.classList.add("hidden");
+        dashView.classList.remove("hidden");
+        await loadAll();
+      }
+    })();
+  </script>
+</body>
+</html>
