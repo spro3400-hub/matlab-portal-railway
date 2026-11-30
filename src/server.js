@@ -7,6 +7,19 @@ import cookieParser from "cookie-parser";
 import multer from "multer";
 import archiver from "archiver";
 import { prisma } from "./db.js";
+import {
+  ensureVerifiedCreditsTable,
+  getStrictPaymentEnabled,
+  setStrictPaymentEnabled,
+  getWebhookSecret,
+  timingSafeEqualStr,
+  recordIncomingCredit,
+  checkCreditForUnlock,
+  claimVerifiedCredit,
+  listRecentCredits,
+  deleteCreditByUtr
+} from "./paymentVerifier.js";
+
 import { verifyPassword, setAdminCookie, clearAdminCookie, requireAdmin, isValidSessionToken } from "./auth.js";
 import {
   DEFAULT_STAMP_CONFIG,
@@ -17,7 +30,7 @@ import {
   normalizeNamingRule,
   getDefaultNamingRule
 } from "./pdfService.js";
-import { buildDownloadsWorkbook } from "./excelService.js";
+import { buildDownloadsWorkbook, buildStudentsExcel } from "./excelService.js";
 import { ensureInitialSeed, syncBuiltInExamplesToModule } from "./seed.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -100,6 +113,50 @@ async function getNamingRulesMap() {
   } catch {
     return {};
   }
+}
+
+function getClientIp(req) {
+  const xff = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+  const raw = xff || String(req.ip || req.socket?.remoteAddress || "").trim();
+  return raw.replace(/^::ffff:/i, "") || "unknown";
+}
+
+async function ensureStudentIpLogsTable() {
+  await prisma.$executeRawUnsafe(
+    "CREATE TABLE IF NOT EXISTS student_ip_logs (" +
+    "id SERIAL PRIMARY KEY, " +
+    "student_name TEXT NOT NULL, " +
+    "usn TEXT NOT NULL, " +
+    "branch TEXT NOT NULL DEFAULT '', " +
+    "section TEXT NOT NULL DEFAULT '', " +
+    "class_label TEXT NOT NULL DEFAULT '', " +
+    "ip_address TEXT NOT NULL, " +
+    "user_agent TEXT NOT NULL DEFAULT '', " +
+    "event_type TEXT NOT NULL DEFAULT 'UNLOCK', " +
+    "created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()" +
+    ")"
+  );
+  await prisma.$executeRawUnsafe("CREATE INDEX IF NOT EXISTS idx_student_ip_usn ON student_ip_logs (usn)");
+  await prisma.$executeRawUnsafe("CREATE INDEX IF NOT EXISTS idx_student_ip_name ON student_ip_logs (student_name)");
+}
+
+async function recordStudentIp(req, info, eventType = "UNLOCK_ATTEMPT") {
+  try {
+    const ip = getClientIp(req);
+    const ua = String(req.headers["user-agent"] || "").slice(0, 260);
+    const classLabel = info.branch && info.section ? (info.branch + " - Section " + info.section) : "";
+    await prisma.$executeRawUnsafe(
+      "INSERT INTO student_ip_logs (student_name, usn, branch, section, class_label, ip_address, user_agent, event_type) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+      String(info.studentName || "").trim(),
+      String(info.usn || "").trim().toUpperCase(),
+      String(info.branch || "").trim(),
+      String(info.section || "").trim().toUpperCase(),
+      classLabel,
+      ip,
+      ua,
+      String(eventType || "UNLOCK_ATTEMPT")
+    );
+  } catch {}
 }
 
 async function getSettingsMap() {
@@ -245,6 +302,7 @@ app.post("/api/orders/unlock", async (req, res) => {
     if (!/^[A-Z0-9]{5,20}$/.test(usn)) {
       return res.status(400).json({ ok: false, error: "Enter a valid alphanumeric USN (5–20 characters)." });
     }
+    await recordStudentIp(req, { studentName, usn, branch, section }, "UNLOCK_ATTEMPT");
 
     const mod = await prisma.module.findUnique({
       where: { id: moduleId },
@@ -1097,6 +1155,60 @@ app.delete("/api/admin/orders/:id", requireAdmin, async (req, res) => {
   }
 });
 
+app.get("/api/admin/students", requireAdmin, async (_req, res) => {
+  try {
+    const [orders, ipLogs] = await Promise.all([
+      prisma.downloadOrder.findMany({ orderBy: { createdAt: "desc" } }),
+      prisma.$queryRawUnsafe("SELECT student_name, usn, branch, section, class_label, ip_address, event_type, created_at FROM student_ip_logs ORDER BY created_at DESC LIMIT 2000")
+    ]);
+    const map = new Map();
+    const add = (usnRaw, nameRaw, classRaw, ipRaw, ts) => {
+      const usn = String(usnRaw || "").trim().toUpperCase();
+      if (!usn) return null;
+      if (!map.has(usn)) {
+        map.set(usn, { usn, studentName: String(nameRaw || "").trim(), classLabel: String(classRaw || "").trim(), ips: new Set(), orders: 0, downloads: 0, paidInr: 0, lastSeen: ts ? new Date(ts) : new Date(0) });
+      }
+      const rec = map.get(usn);
+      if (nameRaw && (!rec.studentName || (ts && new Date(ts) >= rec.lastSeen))) rec.studentName = String(nameRaw).trim();
+      if (classRaw && !rec.classLabel) rec.classLabel = String(classRaw).trim();
+      if (ipRaw) rec.ips.add(String(ipRaw).trim());
+      if (ts && new Date(ts) > rec.lastSeen) rec.lastSeen = new Date(ts);
+      return rec;
+    };
+    for (const o of orders) {
+      const r = add(o.usn, o.studentName, o.classLabel, o.ipAddress, o.createdAt);
+      if (r) { r.orders += 1; r.downloads += Number(o.downloadCount || 0); r.paidInr += Number(o.amountPaidInr ?? o.priceInr ?? 0); }
+    }
+    for (const l of ipLogs) {
+      add(l.usn, l.student_name, l.class_label, l.ip_address, l.created_at);
+    }
+    const students = [...map.values()].map((s) => ({ ...s, ips: [...s.ips] })).sort((a, b) => a.usn.localeCompare(b.usn));
+    res.json({ ok: true, students });
+  } catch {
+    res.status(500).json({ ok: false, error: "Failed to load student directory." });
+  }
+});
+
+app.get("/api/admin/export-students-excel", requireAdmin, async (req, res) => {
+  try {
+    const cls = req.query.classLabel ? String(req.query.classLabel) : "";
+    const where = cls ? { classLabel: cls } : {};
+    const [orders, ipLogs] = await Promise.all([
+      prisma.downloadOrder.findMany({ where, orderBy: { createdAt: "desc" } }),
+      cls
+        ? prisma.$queryRawUnsafe("SELECT student_name, usn, branch, section, class_label, ip_address, event_type, created_at FROM student_ip_logs WHERE class_label = $1 ORDER BY created_at DESC", cls)
+        : prisma.$queryRawUnsafe("SELECT student_name, usn, branch, section, class_label, ip_address, event_type, created_at FROM student_ip_logs ORDER BY created_at DESC")
+    ]);
+    const buffer = await buildStudentsExcel(orders, ipLogs);
+    const stamp = new Date().toISOString().slice(0, 10);
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition", "attachment; filename=\"usn_name_ip_table_" + stamp + ".xlsx\"");
+    res.send(Buffer.from(buffer));
+  } catch {
+    res.status(500).json({ ok: false, error: "Failed to export USN & Name Excel." });
+  }
+});
+
 app.get("/api/admin/export-excel", requireAdmin, async (req, res) => {
   try {
     const where = {};
@@ -1199,6 +1311,74 @@ app.post("/api/admin/modules/:id/naming-preview", requireAdmin, async (req, res)
   }
 });
 
+app.post("/api/webhooks/payment-alert", async (req, res) => {
+  try {
+    const expectedSecret = await getWebhookSecret(prisma);
+    const provided = req.headers["x-webhook-secret"] || req.query?.secret || req.body?.secret || "";
+    if (!timingSafeEqualStr(provided, expectedSecret)) {
+      return res.status(401).json({ ok: false, error: "Invalid webhook secret." });
+    }
+    const items = Array.isArray(req.body?.items) ? req.body.items : [req.body];
+    const recorded = [];
+    const ignored = [];
+    for (const item of items) {
+      const r = await recordIncomingCredit(prisma, item || {});
+      if (r.ok) recorded.push(r);
+      else ignored.push(r.reason);
+    }
+    res.json({ ok: true, recordedCount: recorded.length, recorded, ignored });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: "Webhook processing failed." });
+  }
+});
+
+app.get("/api/admin/payment-verification", requireAdmin, async (_req, res) => {
+  try {
+    const [strictEnabled, webhookSecret, credits] = await Promise.all([
+      getStrictPaymentEnabled(prisma),
+      getWebhookSecret(prisma),
+      listRecentCredits(prisma, 50)
+    ]);
+    res.json({ ok: true, strictEnabled, webhookSecret, credits });
+  } catch {
+    res.status(500).json({ ok: false, error: "Failed to load payment verification status." });
+  }
+});
+
+app.post("/api/admin/payment-verification/toggle", requireAdmin, async (req, res) => {
+  try {
+    const enabled = await setStrictPaymentEnabled(prisma, Boolean(req.body?.strictEnabled));
+    res.json({ ok: true, strictEnabled: enabled });
+  } catch {
+    res.status(500).json({ ok: false, error: "Failed to toggle verification mode." });
+  }
+});
+
+app.post("/api/admin/payment-verification/manual", requireAdmin, async (req, res) => {
+  try {
+    const result = await recordIncomingCredit(prisma, {
+      source: req.body?.rawText ? "TEST_PARSE" : "MANUAL",
+      utr: req.body?.utr,
+      amountInr: req.body?.amountInr,
+      rawText: req.body?.rawText || "Manual admin entry",
+      sender: "ADMIN"
+    });
+    if (!result.ok) return res.status(400).json({ ok: false, error: result.reason });
+    res.json({ ok: true, credit: result });
+  } catch {
+    res.status(500).json({ ok: false, error: "Failed to add credit." });
+  }
+});
+
+app.delete("/api/admin/payment-verification/credits/:utr", requireAdmin, async (req, res) => {
+  try {
+    await deleteCreditByUtr(prisma, String(req.params.utr || ""));
+    res.json({ ok: true });
+  } catch {
+    res.status(500).json({ ok: false, error: "Failed to delete credit." });
+  }
+});
+
 app.get("/api/admin/settings", requireAdmin, async (_req, res) => {
   try {
     res.json({ ok: true, settings: await getSettingsMap() });
@@ -1270,7 +1450,10 @@ app.use((err, _req, res, _next) => {
 const PORT = Number(process.env.PORT || 3000);
 
 ensureInitialSeed()
-  .then(() => {
+  .then(async () => {
+    await ensureVerifiedCreditsTable(prisma);
+    await ensureStudentIpLogsTable();
+    await getWebhookSecret(prisma);
     app.listen(PORT, "0.0.0.0", () => {
       console.log(`SP Lab Portal listening on port ${PORT}`);
     });

@@ -435,7 +435,7 @@
           <div id="portalSubtitle" class="brand-sub">Personalized MATLAB Live Script PDFs</div>
         </div>
       </div>
-      <div class="topbar-actions"><button id="topbarQrBtn" type="button" class="qr-top-btn">Show QR Image</button><a href="/admin" class="admin-btn">Admin</a></div>
+      <div class="topbar-actions"><a href="/admin" class="admin-btn">Admin</a></div>
     </div>
 
     <div class="card">
@@ -518,6 +518,9 @@
           </div>
         </div>
 
+                <div id="refundNotice" style="margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(200,160,46,0.1);border:1px solid rgba(200,160,46,0.45);font-size:12.5px;color:#5c4508;line-height:1.45;text-align:center">
+          <strong>24-Hr Refund Guarantee:</strong> If your PDF does not get unlocked after payment, a full refund will be given within <strong>24 hrs</strong> (keep your 12-digit UTR &amp; USN handy).
+        </div>
         <button id="submitBtn" class="btn-primary" type="submit">Verify & Unlock Download</button>
         <div id="statusMsg" class="status-msg"></div>
       </form>
@@ -999,6 +1002,42 @@
         try { await navigator.clipboard.writeText(upiId); copyBtn.textContent = "Copied!"; setTimeout(() => (copyBtn.textContent = "Copy UPI ID"), 2000); }
         catch { alert("UPI ID: " + upiId); }
       });
+    })();
+  </script>
+  <script>
+    // DUAL_PAYMENT_AUTO_POLL
+    (function () {
+      const origFetch = window.fetch.bind(window);
+      window.fetch = async function (input, init) {
+        const url = typeof input === "string" ? input : (input && input.url) || "";
+        if (!url.includes("/api/orders/unlock")) {
+          return origFetch(input, init);
+        }
+        const maxAttempts = 15;
+        let lastRes = null;
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+          lastRes = await origFetch(input, init);
+          if (lastRes.status !== 202) return lastRes;
+          let body = null;
+          try { body = await lastRes.clone().json(); } catch {}
+          if (!body || !body.pending) return lastRes;
+          if (attempt === maxAttempts) break;
+          const waitMs = Number(body.retryAfterMs) || 5000;
+          const statusEl = document.getElementById("statusMsg");
+          if (statusEl) {
+            statusEl.className = "status-msg";
+            statusEl.textContent = "Waiting for bank SMS / Email confirmation... auto-retrying (" + attempt + "/" + maxAttempts + ")";
+          }
+          await new Promise((r) => setTimeout(r, waitMs));
+        }
+        return new Response(
+          JSON.stringify({
+            ok: false,
+            error: "Bank SMS/Email alert has not arrived yet (75s timeout). Wait 30 seconds and tap Verify again. If your PDF still does not unlock, a refund will be given within 24 hrs (save your UTR & USN)."
+          }),
+          { status: 408, headers: { "Content-Type": "application/json" } }
+        );
+      };
     })();
   </script>
 </body>

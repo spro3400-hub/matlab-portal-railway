@@ -201,6 +201,7 @@
       <label for="adminPass">Password</label>
       <input id="adminPass" type="password" required />
       <button type="submit" class="btn btn-dark" style="width:100%;margin-top:12px">Sign In</button>
+      <a id="loginBackBtn" href="/" class="btn" style="display:block;width:100%;margin-top:8px;text-align:center" onclick="if(document.referrer && document.referrer.startsWith(window.location.origin)){history.back();return false;}">&larr; Back to Portal</a>
       <div id="loginErr" style="margin-top:8px;font-size:12.5px;color:var(--danger)"></div>
     </form>
   </div>
@@ -209,6 +210,7 @@
     <div class="header">
       <div style="display:flex;align-items:center;gap:12px"><img src="/assets/logo.png" alt="SP" style="height:34px;width:auto;background:#fff;padding:4px 8px;border-radius:10px;border:1px solid #e2e6ee;mix-blend-mode:multiply" /><h1>Admin Command Center — SP Lab Portal</h1></div>
       <div class="row">
+        <a href="/api/admin/export-students-excel" class="btn btn-dark">Export USN &amp; Name Excel (.xlsx)</a>
         <a href="/api/admin/export-excel" class="btn btn-gold">Download Full Excel (.xlsx)</a>
         <a href="/" class="btn">Student Portal</a>
         <button id="logoutBtn" class="btn">Logout</button>
@@ -296,6 +298,24 @@
               </tr>
             </thead>
             <tbody id="ordersTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    
+      <div class="card" id="studentsDirectoryCard">
+        <div class="header" style="margin-bottom:10px">
+          <h2 style="margin:0">USN, Name &amp; Stored IP Table</h2>
+          <div class="row">
+            <input id="searchStudents" placeholder="Search USN / Name / IP..." style="width:210px" />
+            <a href="/api/admin/export-students-excel" class="btn btn-gold">Export USN &amp; Name (.xlsx)</a>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>USN</th><th>Name</th><th>Class</th><th>Stored IP(s)</th><th>Orders</th><th>Last Seen</th></tr>
+            </thead>
+            <tbody id="studentsTableBody"></tbody>
           </table>
         </div>
       </div>
@@ -532,6 +552,41 @@
           <button id="qrRemoveBtn" class="btn btn-danger" type="button">Remove QR</button>
         </div>
         <div id="qrPreviewWrap" style="margin-top:14px"></div>
+      </div>
+    
+      <div class="card" id="dualVerifyCard">
+        <h2>Dual Payment Verification (iOS SMS + Gmail Fallback)</h2>
+        <div class="row" style="align-items:center;margin-bottom:12px">
+          <label style="display:flex;align-items:center;gap:8px;margin:0;font-size:13.5px;color:var(--gunmetal);cursor:pointer">
+            <input id="pvStrictToggle" type="checkbox" style="width:auto" />
+            <strong>Strict Real Payment Check (require verified SMS or Email credit matching UTR &amp; amount)</strong>
+          </label>
+          <button id="pvRefreshBtn" type="button" class="btn btn-sm">Refresh Feed</button>
+        </div>
+        <div class="row" style="margin-bottom:12px">
+          <div class="field">
+            <label>Webhook Endpoint URL (use in iOS Shortcuts &amp; Google Apps Script)</label>
+            <input id="pvWebhookUrl" readonly style="font-family:monospace;font-size:12px" />
+          </div>
+          <div class="field">
+            <label>Webhook Secret (X-Webhook-Secret header)</label>
+            <input id="pvWebhookSecret" readonly style="font-family:monospace;font-size:12px" />
+          </div>
+          <button id="pvCopySecretBtn" type="button" class="btn btn-dark">Copy Secret</button>
+        </div>
+        <div class="row" style="margin-bottom:12px">
+          <div class="field" style="max-width:190px"><label>Manual / Test 12-Digit UTR</label><input id="pvManualUtr" maxlength="12" placeholder="433512345678" /></div>
+          <div class="field" style="max-width:120px"><label>Amount (Rs.)</label><input id="pvManualAmt" type="number" min="1" value="20" /></div>
+          <div class="field"><label>OR Paste Raw Bank SMS/Email to Test Parser</label><input id="pvTestRaw" placeholder="Rs.20.00 credited to A/c XX1234 via UPI Ref 433512345678" /></div>
+          <button id="pvAddBtn" type="button" class="btn btn-gold">Add / Test Credit</button>
+        </div>
+        <div id="pvMsg" style="font-size:12.5px;font-weight:600;margin-bottom:10px"></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Received</th><th>UTR</th><th>Amount</th><th>Channel</th><th>Claimed By</th><th>Action</th></tr></thead>
+            <tbody id="pvCreditsBody"></tbody>
+          </table>
+        </div>
       </div>
     </section>
   </div>
@@ -1282,6 +1337,144 @@
         new MutationObserver(() => syncNamingUI()).observe(tbody, { childList: true });
       }
       setTimeout(syncNamingUI, 600);
+    })();
+  </script>
+  <script>
+    (function () {
+      const strictToggle = document.getElementById("pvStrictToggle");
+      const urlInput = document.getElementById("pvWebhookUrl");
+      const secretInput = document.getElementById("pvWebhookSecret");
+      const bodyEl = document.getElementById("pvCreditsBody");
+      const msgEl = document.getElementById("pvMsg");
+
+      async function loadPaymentVerify() {
+        if (!urlInput) return;
+        urlInput.value = window.location.origin + "/api/webhooks/payment-alert";
+        try {
+          const data = await api("/api/admin/payment-verification");
+          if (!data.ok) return;
+          strictToggle.checked = Boolean(data.strictEnabled);
+          secretInput.value = data.webhookSecret || "";
+          bodyEl.innerHTML = "";
+          const rows = data.credits || [];
+          if (!rows.length) {
+            bodyEl.innerHTML = "<tr><td colspan=\"6\" style=\"color:var(--muted)\">No verified SMS/Email credits received yet.</td></tr>";
+            return;
+          }
+          for (const c of rows) {
+            const dt = new Date(c.received_at).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+            const claimed = c.claimed_by_usn ? (c.claimed_by_usn + " (Claimed)") : "Unclaimed";
+            const tr = document.createElement("tr");
+            tr.innerHTML =
+              "<td style=\"white-space:nowrap\">" + dt + "</td>" +
+              "<td style=\"font-family:monospace;font-weight:700\">" + c.utr + "</td>" +
+              "<td><strong>Rs." + c.amount_inr + "</strong></td>" +
+              "<td><span class=\"pill VERIFIED\">" + (c.sources || c.source) + "</span></td>" +
+              "<td>" + claimed + "</td>" +
+              "<td><button class=\"btn btn-sm btn-danger\" data-del-utr=\"" + c.utr + "\">Del</button></td>";
+            bodyEl.appendChild(tr);
+          }
+          bodyEl.querySelectorAll("[data-del-utr]").forEach((btn) => {
+            btn.addEventListener("click", async () => {
+              await api("/api/admin/payment-verification/credits/" + btn.dataset.delUtr, { method: "DELETE" });
+              loadPaymentVerify();
+            });
+          });
+        } catch {}
+      }
+
+      strictToggle?.addEventListener("change", async () => {
+        const data = await api("/api/admin/payment-verification/toggle", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ strictEnabled: strictToggle.checked })
+        });
+        msgEl.textContent = data.strictEnabled ? "Strict Real Payment Verification ENABLED." : "Strict Mode DISABLED (accepts any unused 12-digit UTR).";
+        msgEl.style.color = data.strictEnabled ? "var(--success)" : "var(--danger)";
+      });
+
+      document.getElementById("pvCopySecretBtn")?.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(secretInput.value); msgEl.textContent = "Webhook secret copied."; } catch { alert(secretInput.value); }
+      });
+      document.getElementById("pvRefreshBtn")?.addEventListener("click", loadPaymentVerify);
+
+      document.getElementById("pvAddBtn")?.addEventListener("click", async () => {
+        const rawText = document.getElementById("pvTestRaw").value.trim();
+        const utr = document.getElementById("pvManualUtr").value.trim();
+        const amountInr = Number(document.getElementById("pvManualAmt").value);
+        const payload = rawText ? { rawText } : { utr, amountInr };
+        const data = await api("/api/admin/payment-verification/manual", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (data.ok) {
+          msgEl.textContent = "Recorded UTR " + data.credit.utr + " (Rs." + data.credit.amountInr + ") via " + data.credit.sources;
+          msgEl.style.color = "var(--success)";
+          document.getElementById("pvTestRaw").value = "";
+          document.getElementById("pvManualUtr").value = "";
+          loadPaymentVerify();
+        } else {
+          msgEl.textContent = data.error || "Failed to parse/record.";
+          msgEl.style.color = "var(--danger)";
+        }
+      });
+
+      document.querySelectorAll(".tab-btn").forEach((b) => {
+        if (b.dataset.tab === "settings") b.addEventListener("click", loadPaymentVerify);
+      });
+      setTimeout(loadPaymentVerify, 800);
+    })();
+  </script>
+  <script>
+    (function () {
+      let cachedStudents = [];
+      const sBody = document.getElementById("studentsTableBody");
+      const sInput = document.getElementById("searchStudents");
+
+      function renderStudentsTable() {
+        if (!sBody) return;
+        const q = (sInput?.value || "").trim().toLowerCase();
+        const list = cachedStudents.filter((s) => {
+          if (!q) return true;
+          return (s.usn + " " + s.studentName + " " + (s.classLabel || "") + " " + (s.ips || []).join(" ")).toLowerCase().includes(q);
+        });
+        sBody.innerHTML = "";
+        if (!list.length) {
+          sBody.innerHTML = "<tr><td colspan=\"6\" style=\"color:var(--muted)\">No student records yet.</td></tr>";
+          return;
+        }
+        for (const s of list) {
+          const dt = s.lastSeen ? new Date(s.lastSeen).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "-";
+          const tr = document.createElement("tr");
+          tr.innerHTML =
+            "<td style=\"font-family:monospace;font-weight:700\">" + s.usn + "</td>" +
+            "<td><strong>" + s.studentName + "</strong></td>" +
+            "<td>" + (s.classLabel || "-") + "</td>" +
+            "<td style=\"font-family:monospace;font-size:12px\">" + ((s.ips && s.ips.length) ? s.ips.join(", ") : "-") + "</td>" +
+            "<td>" + s.orders + "</td>" +
+            "<td style=\"white-space:nowrap\">" + dt + "</td>";
+          sBody.appendChild(tr);
+        }
+      }
+
+      async function loadStudentsDirectory() {
+        if (!sBody) return;
+        try {
+          const data = await api("/api/admin/students");
+          if (data.ok) {
+            cachedStudents = data.students || [];
+            renderStudentsTable();
+          }
+        } catch {}
+      }
+
+      sInput?.addEventListener("input", renderStudentsTable);
+      const ordBody = document.getElementById("ordersTableBody");
+      if (ordBody) {
+        new MutationObserver(() => loadStudentsDirectory()).observe(ordBody, { childList: true });
+      }
+      setTimeout(loadStudentsDirectory, 900);
     })();
   </script>
 </body>

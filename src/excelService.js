@@ -284,3 +284,102 @@ export async function buildDownloadsWorkbook(orders, templates = [], accessCodes
 
   return wb.xlsx.writeBuffer();
 }
+
+export async function buildStudentsExcel(orders = [], ipLogs = []) {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "SP Lab Portal";
+  wb.created = new Date();
+
+  const studentMap = new Map();
+  const upsert = (usnRaw, nameRaw, branchRaw, sectionRaw, classRaw, ipRaw, ts) => {
+    const usn = String(usnRaw || "").trim().toUpperCase();
+    if (!usn) return null;
+    if (!studentMap.has(usn)) {
+      studentMap.set(usn, {
+        usn,
+        name: String(nameRaw || "").trim(),
+        branch: String(branchRaw || "").trim(),
+        section: String(sectionRaw || "").trim(),
+        classLabel: String(classRaw || "").trim(),
+        ips: new Set(),
+        orders: 0,
+        downloads: 0,
+        paidInr: 0,
+        lastSeen: ts ? new Date(ts) : new Date(0)
+      });
+    }
+    const rec = studentMap.get(usn);
+    if (nameRaw && (!rec.name || (ts && new Date(ts) >= rec.lastSeen))) rec.name = String(nameRaw).trim();
+    if (classRaw && !rec.classLabel) rec.classLabel = String(classRaw).trim();
+    if (ipRaw) rec.ips.add(String(ipRaw).trim());
+    if (ts && new Date(ts) > rec.lastSeen) rec.lastSeen = new Date(ts);
+    return rec;
+  };
+
+  for (const ord of orders) {
+    const rec = upsert(ord.usn, ord.studentName, ord.branch, ord.section, ord.classLabel, ord.ipAddress, ord.createdAt);
+    if (rec) {
+      rec.orders += 1;
+      rec.downloads += Number(ord.downloadCount || 0);
+      rec.paidInr += Number(ord.amountPaidInr ?? ord.priceInr ?? 0);
+    }
+  }
+  for (const log of ipLogs) {
+    upsert(log.usn, log.student_name, log.branch, log.section, log.class_label, log.ip_address, log.created_at);
+  }
+
+  const wsDir = wb.addWorksheet("USN & Name Table", { views: [{ state: "frozen", ySplit: 1 }] });
+  wsDir.columns = [
+    { header: "S.No", key: "sno", width: 8 },
+    { header: "USN", key: "usn", width: 18 },
+    { header: "Student Name", key: "name", width: 26 },
+    { header: "Class", key: "classLabel", width: 24 },
+    { header: "IP Address(es)", key: "ips", width: 28 },
+    { header: "Orders", key: "orders", width: 10 },
+    { header: "PDF Downloads", key: "downloads", width: 15 },
+    { header: "Paid (INR)", key: "paidInr", width: 13 },
+    { header: "Last Seen (IST)", key: "lastSeen", width: 22 }
+  ];
+  styleHeaderRow(wsDir.getRow(1));
+
+  const sorted = [...studentMap.values()].sort((a, b) => a.usn.localeCompare(b.usn));
+  sorted.forEach((s, idx) => {
+    wsDir.addRow({
+      sno: idx + 1,
+      usn: s.usn,
+      name: s.name,
+      classLabel: s.classLabel || "-",
+      ips: [...s.ips].join(", ") || "-",
+      orders: s.orders,
+      downloads: s.downloads,
+      paidInr: s.paidInr,
+      lastSeen: s.lastSeen.getTime() > 0 ? formatIST(s.lastSeen) : "-"
+    });
+  });
+  wsDir.autoFilter = "A1:I1";
+
+  const wsIp = wb.addWorksheet("Name & IP Log", { views: [{ state: "frozen", ySplit: 1 }] });
+  wsIp.columns = [
+    { header: "Timestamp (IST)", key: "time", width: 22 },
+    { header: "Student Name", key: "name", width: 26 },
+    { header: "USN", key: "usn", width: 18 },
+    { header: "Class", key: "classLabel", width: 24 },
+    { header: "IP Address", key: "ip", width: 20 },
+    { header: "Event", key: "event", width: 24 }
+  ];
+  styleHeaderRow(wsIp.getRow(1));
+
+  for (const log of ipLogs) {
+    wsIp.addRow({
+      time: formatIST(log.created_at),
+      name: log.student_name,
+      usn: log.usn,
+      classLabel: log.class_label || "-",
+      ip: log.ip_address || "-",
+      event: log.event_type || "UNLOCK"
+    });
+  }
+  wsIp.autoFilter = "A1:F1";
+
+  return wb.xlsx.writeBuffer();
+}
