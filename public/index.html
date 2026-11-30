@@ -1004,6 +1004,7 @@
       });
     })();
   </script>
+
   <script>
     // DUAL_PAYMENT_AUTO_POLL
     (function () {
@@ -1013,27 +1014,46 @@
         if (!url.includes("/api/orders/unlock")) {
           return origFetch(input, init);
         }
-        const maxAttempts = 15;
-        let lastRes = null;
-        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-          lastRes = await origFetch(input, init);
-          if (lastRes.status !== 202) return lastRes;
+        const MAX_WAIT_MS = 120000;
+        const startMs = Date.now();
+        let attempt = 0;
+
+        while (true) {
+          attempt += 1;
+          let reqInit = init;
+          if (attempt > 1 && init && typeof init.body === "string") {
+            try {
+              const parsed = JSON.parse(init.body);
+              parsed.isPoll = true;
+              reqInit = { ...init, body: JSON.stringify(parsed) };
+            } catch {}
+          }
+
+          const res = await origFetch(input, reqInit);
+          if (res.status !== 202) return res;
+
           let body = null;
-          try { body = await lastRes.clone().json(); } catch {}
-          if (!body || !body.pending) return lastRes;
-          if (attempt === maxAttempts) break;
-          const waitMs = Number(body.retryAfterMs) || 5000;
+          try { body = await res.clone().json(); } catch {}
+          if (!body || !body.pending) return res;
+
+          const elapsed = Date.now() - startMs;
+          if (elapsed >= MAX_WAIT_MS) break;
+
+          const remainingSec = Math.max(1, Math.ceil((MAX_WAIT_MS - elapsed) / 1000));
           const statusEl = document.getElementById("statusMsg");
           if (statusEl) {
             statusEl.className = "status-msg";
-            statusEl.textContent = "Waiting for bank SMS / Email confirmation... auto-retrying (" + attempt + "/" + maxAttempts + ")";
+            statusEl.textContent = "Checking payment (SMS / Email)... " + remainingSec + "s remaining. Please keep this page open.";
           }
-          await new Promise((r) => setTimeout(r, waitMs));
+
+          const waitMs = Math.min(Number(body.retryAfterMs) || 4000, MAX_WAIT_MS - elapsed);
+          await new Promise((r) => setTimeout(r, Math.max(500, waitMs)));
         }
+
         return new Response(
           JSON.stringify({
             ok: false,
-            error: "Bank SMS/Email alert has not arrived yet (75s timeout). Wait 30 seconds and tap Verify again. If your PDF still does not unlock, a refund will be given within 24 hrs (save your UTR & USN)."
+            error: "Payment not detected within 120 seconds. Double-check your 12-digit UTR and tap Verify again. If money was deducted and PDF does not unlock, a refund will be given within 24 hrs (save your UTR & USN)."
           }),
           { status: 408, headers: { "Content-Type": "application/json" } }
         );

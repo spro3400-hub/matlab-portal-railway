@@ -1,14 +1,8 @@
 import crypto from "node:crypto";
 import path from "node:path";
 import {
-  fileURLToPath } from "node:url";
-import express from "express";
-import cookieParser from "cookie-parser";
-import multer from "multer";
-import archiver from "archiver";
-import { prisma } from "./db.js";
-import {
   ensureVerifiedCreditsTable,
+  syncExistingOrdersToCredits,
   getStrictPaymentEnabled,
   setStrictPaymentEnabled,
   getWebhookSecret,
@@ -16,6 +10,7 @@ import {
   recordIncomingCredit,
   checkCreditForUnlock,
   claimVerifiedCredit,
+  claimVerifiedCreditAtomic,
   listRecentCredits,
   deleteCreditByUtr
 } from "./paymentVerifier.js";
@@ -291,18 +286,18 @@ app.post("/api/orders/unlock", async (req, res) => {
     const labDate = String(req.body?.labDate || "").trim();
     const labTime = String(req.body?.labTime || "").trim();
     const moduleId = String(req.body?.moduleId || "").trim();
-
     const requestedMethod = String(req.body?.method || "").trim().toUpperCase();
-    const rawUtr = String(req.body?.utrNumber || "").replace(/\s+/g, "");
+    const rawUtr = String(req.body?.utrNumber || "").replace(/\D/g, "");
     const rawCode = String(req.body?.accessCode || "").trim().toUpperCase();
+    const isPoll = Boolean(req.body?.isPoll);
 
     if (!studentName || !usn || !branch || !section || !labDate || !labTime || !moduleId) {
       return res.status(400).json({ ok: false, error: "Please fill in all student fields." });
     }
     if (!/^[A-Z0-9]{5,20}$/.test(usn)) {
-      return res.status(400).json({ ok: false, error: "Enter a valid alphanumeric USN (5–20 characters)." });
+      return res.status(400).json({ ok: false, error: "Enter a valid alphanumeric USN (5-20 characters)." });
     }
-    await recordStudentIp(req, { studentName, usn, branch, section }, "UNLOCK_ATTEMPT");
+    if (!isPoll) await recordStudentIp(req, { studentName, usn, branch, section }, "UNLOCK_ATTEMPT");
 
     const mod = await prisma.module.findUnique({
       where: { id: moduleId },
@@ -313,50 +308,68 @@ app.post("/api/orders/unlock", async (req, res) => {
         }
       }
     });
-
     if (!mod || !mod.isActive) {
       return res.status(404).json({ ok: false, error: "Selected module is not available." });
     }
-
     for (let slot = 1; slot <= mod.filesPerDownload; slot++) {
       if (!mod.templates.some((t) => t.slotIndex === slot)) {
-        return res.status(400).json({
-          ok: false,
-          error: `This module is missing PDFs in Slot ${slot}. Ask admin to upload them.`
-        });
+        return res.status(400).json({ ok: false, error: "This module is missing PDFs in Slot " + slot + ". Ask admin to upload them." });
       }
     }
 
-    const classLabel = `${branch} - Section ${section}`;
+    const requiredPrice = Math.max(0, Number(mod.priceInr) || 0);
+    const strictOn = await getStrictPaymentEnabled(prisma);
+    const classLabel = branch + " - Section " + section;
+    const isCodeFlow = mod.accessMode === "PAID_UTR" && requiredPrice > 0 && (requestedMethod === "ONE_TIME_CODE" || (!rawUtr && rawCode));
+    const isPaidUtrFlow = mod.accessMode === "PAID_UTR" && requiredPrice > 0 && !isCodeFlow;
 
-    // If this student already unlocked this module, restore their exact assigned variant(s) without charging or burning another code/UTR
     const existingForStudent = await prisma.downloadOrder.findFirst({
       where: { usn, moduleId: mod.id },
       orderBy: { createdAt: "desc" },
       include: { items: { orderBy: { slotIndex: "asc" } } }
     });
 
-    if (existingForStudent) {
-      await prisma.downloadOrder.update({
-        where: { id: existingForStudent.id },
-        data: { studentName, branch, section, classLabel, labDate, labTime }
-      });
-      return res.json({
-        ok: true,
-        resumed: true,
-        ...formatOrderFiles(existingForStudent, mod)
-      });
+    if (existingForStudent && existingForStudent.utrStatus !== "FLAGGED") {
+      const freeOrDonation = mod.accessMode === "FREE" || requiredPrice === 0 || mod.accessMode === "DONATION";
+      const matchedSameCode = isCodeFlow && existingForStudent.codeUsed && existingForStudent.codeUsed === rawCode;
+      const matchedSameUtr = isPaidUtrFlow && isValidUtr(rawUtr) && existingForStudent.utrNumber === rawUtr;
+
+      if (freeOrDonation || matchedSameCode || matchedSameUtr) {
+        if (matchedSameUtr && strictOn) {
+          const recheck = await checkCreditForUnlock(prisma, rawUtr, requiredPrice);
+          if (recheck.credit && Number(recheck.credit.amount_inr) + 0.001 < requiredPrice) {
+            return res.status(402).json({
+              ok: false,
+              error: "Amount mismatch: received Rs." + recheck.credit.amount_inr + " for UTR " + rawUtr + ", but this module requires Rs." + requiredPrice + "."
+            });
+          }
+          if (recheck.status === "READY") {
+            await claimVerifiedCredit(prisma, rawUtr, existingForStudent.id, usn);
+          }
+        }
+        await prisma.downloadOrder.update({
+          where: { id: existingForStudent.id },
+          data: { studentName, branch, section, classLabel, labDate, labTime }
+        });
+        return res.json({ ok: true, resumed: true, ...formatOrderFiles(existingForStudent, mod) });
+      }
+
+      if (isPaidUtrFlow && existingForStudent.utrStatus === "VERIFIED" && isValidUtr(existingForStudent.utrNumber) && Number(existingForStudent.amountPaidInr) >= requiredPrice) {
+        return res.status(409).json({
+          ok: false,
+          error: "USN " + usn + " already unlocked this module with UTR ending in ****" + existingForStudent.utrNumber.slice(-4) + ". Enter that original 12-digit UTR to re-download without paying again."
+        });
+      }
     }
 
-    // Determine access method & validate credentials
     let accessMethod = "UPI_UTR";
     let utrNumber = "";
     let codeUsed = "";
-    let amountPaidInr = mod.priceInr;
+    let amountPaidInr = requiredPrice;
     let utrStatus = "ACCEPTED";
     let matchedCodeRecord = null;
 
-    if (mod.accessMode === "FREE" || mod.priceInr === 0) {
+    if (mod.accessMode === "FREE" || requiredPrice === 0) {
       accessMethod = "FREE";
       amountPaidInr = 0;
       utrStatus = "VERIFIED";
@@ -364,62 +377,70 @@ app.post("/api/orders/unlock", async (req, res) => {
       if (requestedMethod === "DONATION_PAID") {
         accessMethod = "DONATION_PAID";
         utrNumber = isValidUtr(rawUtr) ? rawUtr : "DONATED";
-        amountPaidInr = mod.priceInr;
+        amountPaidInr = requiredPrice;
         utrStatus = "ACCEPTED";
       } else {
         accessMethod = "DONATION_SKIP";
         amountPaidInr = 0;
         utrStatus = "VERIFIED";
       }
-    } else {
-      // PAID_UTR mode (supports UPI UTR or One-Time Access Code)
-      if (requestedMethod === "ONE_TIME_CODE" || (!rawUtr && rawCode)) {
-        if (!mod.allowOneTimeCode) {
-          return res.status(403).json({ ok: false, error: "One-time bypass codes are disabled for this module." });
-        }
-        if (!rawCode) {
-          return res.status(400).json({ ok: false, error: "Enter your one-time access code." });
-        }
-        matchedCodeRecord = await prisma.accessCode.findUnique({
-          where: { code: rawCode },
-          include: { redemptions: true }
-        });
-        if (!matchedCodeRecord || !matchedCodeRecord.isActive) {
-          return res.status(403).json({ ok: false, error: "Invalid or disabled access code." });
-        }
-        if (matchedCodeRecord.moduleId && matchedCodeRecord.moduleId !== mod.id) {
-          return res.status(403).json({ ok: false, error: "This access code is not valid for the selected module." });
-        }
-        const alreadyByUsn = matchedCodeRecord.redemptions.find((r) => r.usn === usn);
-        if (!alreadyByUsn && matchedCodeRecord.usedCount >= matchedCodeRecord.maxUses) {
-          return res.status(409).json({ ok: false, error: "This one-time code has already been redeemed." });
-        }
-        accessMethod = "ONE_TIME_CODE";
-        codeUsed = rawCode;
-        amountPaidInr = 0;
-        utrStatus = "VERIFIED";
-      } else {
-        if (!isValidUtr(rawUtr)) {
-          return res.status(400).json({
-            ok: false,
-            error: "Enter a valid 12-digit numeric UPI UTR number (no dummy/repeated digits)."
-          });
-        }
-        const duplicateUtr = await prisma.downloadOrder.findFirst({ where: { utrNumber: rawUtr } });
-        if (duplicateUtr) {
-          return res.status(409).json({
-            ok: false,
-            error: "This UTR number was already used by another student."
-          });
-        }
-        accessMethod = "UPI_UTR";
-        utrNumber = rawUtr;
-        amountPaidInr = mod.priceInr;
-        utrStatus = "ACCEPTED";
+    } else if (isCodeFlow) {
+      if (!mod.allowOneTimeCode) {
+        return res.status(403).json({ ok: false, error: "One-time bypass codes are disabled for this module." });
       }
+      if (!rawCode) {
+        return res.status(400).json({ ok: false, error: "Enter your one-time access code." });
+      }
+      matchedCodeRecord = await prisma.accessCode.findUnique({ where: { code: rawCode }, include: { redemptions: true } });
+      if (!matchedCodeRecord || !matchedCodeRecord.isActive) {
+        return res.status(403).json({ ok: false, error: "Invalid or disabled access code." });
+      }
+      if (matchedCodeRecord.moduleId && matchedCodeRecord.moduleId !== mod.id) {
+        return res.status(403).json({ ok: false, error: "This access code is not valid for the selected module." });
+      }
+      const alreadyByUsn = matchedCodeRecord.redemptions.find((r) => r.usn === usn);
+      if (!alreadyByUsn && matchedCodeRecord.usedCount >= matchedCodeRecord.maxUses) {
+        return res.status(409).json({ ok: false, error: "This one-time code has already been redeemed." });
+      }
+      accessMethod = "ONE_TIME_CODE";
+      codeUsed = rawCode;
+      amountPaidInr = 0;
+      utrStatus = "VERIFIED";
+    } else {
+      if (!isValidUtr(rawUtr)) {
+        return res.status(400).json({ ok: false, error: "Enter a valid 12-digit numeric UPI UTR number (no dummy/repeated digits)." });
+      }
+      const duplicateUtr = await prisma.downloadOrder.findFirst({ where: { utrNumber: rawUtr } });
+      if (duplicateUtr) {
+        await claimVerifiedCredit(prisma, rawUtr, duplicateUtr.id, duplicateUtr.usn).catch(() => {});
+        return res.status(409).json({ ok: false, error: "This UTR number (" + rawUtr + ") has already been used for another order." });
+      }
+      if (strictOn) {
+        const check = await checkCreditForUnlock(prisma, rawUtr, requiredPrice);
+        if (check.status === "PENDING") {
+          return res.status(202).json({
+            ok: false,
+            pending: true,
+            retryAfterMs: 4000,
+            error: "Waiting for bank SMS / Email alert..."
+          });
+        }
+        if (check.status === "ALREADY_CLAIMED") {
+          return res.status(409).json({ ok: false, error: "This UTR number has already been claimed by " + (check.credit.claimed_by_usn || "another order") + "." });
+        }
+        if (check.status === "UNDERPAID") {
+          return res.status(402).json({
+            ok: false,
+            error: "Amount mismatch: received Rs." + check.credit.amount_inr + " for UTR " + rawUtr + ", but this module requires Rs." + requiredPrice + "."
+          });
+        }
+        amountPaidInr = Math.round(Number(check.credit.amount_inr));
+      }
+      accessMethod = "UPI_UTR";
+      utrNumber = rawUtr;
+      utrStatus = strictOn ? "VERIFIED" : "ACCEPTED";
     }
 
-    // Class-balanced random variant selection per slot
     const namingRules = await getNamingRulesMap();
     const generatedNames = generateModuleFilenames(
       { studentName, usn, branch, section, labDate, labTime, moduleTitle: mod.title, moduleSlug: mod.slug },
@@ -427,7 +448,6 @@ app.post("/api/orders/unlock", async (req, res) => {
       Array.isArray(mod.slotLabels) ? mod.slotLabels : [],
       namingRules[mod.id] || null
     );
-
     const chosenItems = [];
     for (let slot = 1; slot <= mod.filesPerDownload; slot++) {
       const pool = mod.templates.filter((t) => t.slotIndex === slot);
@@ -441,7 +461,7 @@ app.post("/api/orders/unlock", async (req, res) => {
     }
 
     const orderToken = crypto.randomBytes(18).toString("hex");
-    const ipAddress = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
+    const ipAddress = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim().replace(/^::ffff:/i, "");
     const userAgent = String(req.headers["user-agent"] || "").slice(0, 260);
     const deviceInfo = detectDevice(userAgent);
 
@@ -449,14 +469,20 @@ app.post("/api/orders/unlock", async (req, res) => {
       if (matchedCodeRecord) {
         const freshCode = await tx.accessCode.findUnique({ where: { id: matchedCodeRecord.id } });
         if (!freshCode || !freshCode.isActive || freshCode.usedCount >= freshCode.maxUses) {
-          const err = new Error("This one-time code was just redeemed by someone else.");
-          err.statusCode = 409;
-          throw err;
+          const e = new Error("This one-time code was just redeemed by someone else.");
+          e.statusCode = 409;
+          throw e;
         }
-        await tx.accessCode.update({
-          where: { id: freshCode.id },
-          data: { usedCount: { increment: 1 } }
-        });
+        await tx.accessCode.update({ where: { id: freshCode.id }, data: { usedCount: { increment: 1 } } });
+      }
+
+      if (accessMethod === "UPI_UTR") {
+        const dupInsideTx = await tx.downloadOrder.findFirst({ where: { utrNumber } });
+        if (dupInsideTx) {
+          const e = new Error("This UTR number has already been used.");
+          e.statusCode = 409;
+          throw e;
+        }
       }
 
       const ord = await tx.downloadOrder.create({
@@ -471,7 +497,7 @@ app.post("/api/orders/unlock", async (req, res) => {
           labTime,
           moduleId: mod.id,
           moduleTitle: mod.title,
-          priceInr: mod.priceInr,
+          priceInr: requiredPrice,
           amountPaidInr,
           accessMethod,
           utrNumber,
@@ -485,33 +511,29 @@ app.post("/api/orders/unlock", async (req, res) => {
         include: { items: { orderBy: { slotIndex: "asc" } } }
       });
 
+      if (accessMethod === "UPI_UTR" && strictOn) {
+        const claimed = await claimVerifiedCreditAtomic(tx, utrNumber, requiredPrice, ord.id, usn);
+        if (!claimed.ok) {
+          const e = new Error("Payment verification failed: UTR is already claimed or paid amount is less than Rs." + requiredPrice + ".");
+          e.statusCode = 409;
+          throw e;
+        }
+      }
+
       if (matchedCodeRecord) {
         await tx.accessCodeRedemption.create({
-          data: {
-            accessCodeId: matchedCodeRecord.id,
-            usn,
-            studentName,
-            moduleId: mod.id,
-            orderId: ord.id
-          }
+          data: { accessCodeId: matchedCodeRecord.id, usn, studentName, moduleId: mod.id, orderId: ord.id }
         });
       }
 
       for (const item of chosenItems) {
-        await tx.pdfTemplate.update({
-          where: { id: item.templateId },
-          data: { assignedCount: { increment: 1 } }
-        });
+        await tx.pdfTemplate.update({ where: { id: item.templateId }, data: { assignedCount: { increment: 1 } } });
       }
 
       return ord;
     });
 
-    res.json({
-      ok: true,
-      resumed: false,
-      ...formatOrderFiles(createdOrder, mod)
-    });
+    return res.json({ ok: true, resumed: false, ...formatOrderFiles(createdOrder, mod) });
   } catch (err) {
     if (err.statusCode) {
       return res.status(err.statusCode).json({ ok: false, error: err.message });
@@ -520,7 +542,6 @@ app.post("/api/orders/unlock", async (req, res) => {
   }
 });
 
-// Single personalized PDF stream
 app.get("/api/download/:orderToken/:itemId", async (req, res) => {
   try {
     const { orderToken, itemId } = req.params;
@@ -1334,6 +1355,7 @@ app.post("/api/webhooks/payment-alert", async (req, res) => {
 
 app.get("/api/admin/payment-verification", requireAdmin, async (_req, res) => {
   try {
+    await syncExistingOrdersToCredits(prisma);
     const [strictEnabled, webhookSecret, credits] = await Promise.all([
       getStrictPaymentEnabled(prisma),
       getWebhookSecret(prisma),
@@ -1452,6 +1474,7 @@ const PORT = Number(process.env.PORT || 3000);
 ensureInitialSeed()
   .then(async () => {
     await ensureVerifiedCreditsTable(prisma);
+    await syncExistingOrdersToCredits(prisma);
     await ensureStudentIpLogsTable();
     await getWebhookSecret(prisma);
     app.listen(PORT, "0.0.0.0", () => {

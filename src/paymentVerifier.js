@@ -1,7 +1,8 @@
 import crypto from "node:crypto";
 
 const CREDIT_HINTS = /\b(credited|received|deposited|incoming|credit\s+alert|has\s+paid\s+you|payment\s+received|cr\b|cr\.)/i;
-const OWN_DEBIT_HINTS = /\b(has\s+been\s+debited|is\s+debited|debited\s+from\s+your|debited\s+by|debited\s+with|debited\s+for|you\s+paid|sent\s+rs\.?|sent\s+inr|paid\s+rs\.?|paid\s+inr|withdrawn|spent\s+on|a\/c\s*[x*\d]+\s*debited)\b/i;
+const STRONG_DEBIT_HINTS = /(?:a\/c|account)\s*[x*\d]*\s*(?:is|has\s+been)?\s*debited|\bdebited\s+(?:from|by|with|for|towards)\b|\byou\s+(?:have\s+)?paid\b|\bsent\s+(?:rs\.?|inr|₹)|\bwithdrawn\b|\bspent\s+on\b/i;
+const BALANCE_CLAUSE = /(?:avl\.?\s*bal(?:ance)?|avail(?:able)?\.?\s*bal(?:ance)?|clr\.?\s*bal(?:ance)?|clear\s*bal(?:ance)?|closing\s*bal(?:ance)?|total\s*bal(?:ance)?|net\s*bal(?:ance)?|a\/c\s*bal(?:ance)?|curr(?:ent)?\s*bal(?:ance)?|updated\s*bal(?:ance)?|\bbal(?:ance)?)(?:\s+(?:is|of|as\s+on\s+[^\d:\n]{0,25}))?\s*[:=\-]?\s*(?:rs\.?|inr|₹)?\s*[0-9][0-9,]*(?:\.[0-9]{1,2})?/gi;
 
 export async function ensureVerifiedCreditsTable(prisma) {
   await prisma.$executeRawUnsafe(`
@@ -18,6 +19,35 @@ export async function ensureVerifiedCreditsTable(prisma) {
       claimed_at TIMESTAMPTZ
     )
   `);
+}
+
+export async function syncExistingOrdersToCredits(prisma) {
+  const unclaimed = await prisma.$queryRawUnsafe(
+    `SELECT utr FROM verified_credits WHERE claimed_by_order_id IS NULL`
+  );
+  if (!unclaimed.length) return 0;
+
+  const utrs = unclaimed.map((r) => r.utr).filter(Boolean);
+  const matchedOrders = await prisma.downloadOrder.findMany({
+    where: { utrNumber: { in: utrs } },
+    select: { id: true, usn: true, utrNumber: true, createdAt: true }
+  });
+
+  let synced = 0;
+  for (const ord of matchedOrders) {
+    const res = await prisma.$queryRawUnsafe(
+      `UPDATE verified_credits
+       SET claimed_by_order_id = $1, claimed_by_usn = $2, claimed_at = COALESCE(claimed_at, $3)
+       WHERE utr = $4 AND claimed_by_order_id IS NULL
+       RETURNING utr`,
+      ord.id,
+      ord.usn,
+      ord.createdAt,
+      ord.utrNumber
+    );
+    if (res.length > 0) synced += 1;
+  }
+  return synced;
 }
 
 export async function getStrictPaymentEnabled(prisma) {
@@ -64,23 +94,26 @@ export function parseBankCreditAlert(rawText, subject = "") {
   const combined = `${String(subject || "")}\n${String(rawText || "")}`.trim();
   if (!combined) return { ok: false, reason: "Empty alert text" };
 
-  const hasCredit = CREDIT_HINTS.test(combined);
-  const hasOwnDebit = OWN_DEBIT_HINTS.test(combined);
-  if (!hasCredit) {
+  if (!CREDIT_HINTS.test(combined)) {
     return { ok: false, reason: "Not a credit alert (no credit keyword)" };
   }
-  if (hasOwnDebit && !/your\s+a\/c[\s\S]{0,40}credited|a\/c[\s\S]{0,30}credited/i.test(combined)) {
+  if (STRONG_DEBIT_HINTS.test(combined)) {
     return { ok: false, reason: "Ignored outgoing debit alert" };
   }
 
+  // Strip Avl Bal / Available Balance / Total Bal clauses BEFORE extracting amount
+  const stripped = combined.replace(BALANCE_CLAUSE, " ");
+
   let amountInr = NaN;
   const amountPatterns = [
-    /(?:rs\.?|inr|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i,
-    /([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:rs\.?|inr|₹)/i,
-    /(?:credited\s+(?:with|by)|received)\s*(?:rs\.?|inr|₹)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i
+    /(?:credited|received|deposited)\s*(?:with|by|for|of|an?\s+amount\s+of)?\s*[:=\-]?\s*(?:rs\.?|inr|₹)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i,
+    /(?:rs\.?|inr|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:\/-)?\s*(?:has\s+been\s+|is\s+|was\s+)?(?:credited|received|deposited)/i,
+    /([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:rs\.?|inr|₹)\s*(?:has\s+been\s+|is\s+|was\s+)?(?:credited|received|deposited)/i,
+    /(?:amount|amt)\s*[:=\-]?\s*(?:rs\.?|inr|₹)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i,
+    /(?:rs\.?|inr|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i
   ];
   for (const re of amountPatterns) {
-    const m = combined.match(re);
+    const m = stripped.match(re);
     if (m && m[1]) {
       const parsed = Number.parseFloat(m[1].replace(/,/g, ""));
       if (Number.isFinite(parsed) && parsed > 0) {
@@ -95,7 +128,7 @@ export function parseBankCreditAlert(rawText, subject = "") {
 
   let utr = "";
   const utrPatterns = [
-    /(?:utr|rrn|upi\s*ref(?:\s*no\.?)?|ref(?:erence)?(?:\s*no\.?|\s*id)?|txn(?:\s*id|\s*ref)?|imps\s*ref)\s*[:#./\-\s]{0,6}(\d{12})\b/i,
+    /(?:utr|rrn|upi\s*ref(?:\s*no\.?)?|ref(?:erence)?(?:\s*no\.?|\s*id)?|txn(?:\s*id|\s*ref)?|imps\s*ref|refno)\s*[:#./\-\s]{0,6}(\d{12})\b/i,
     /UPI\/(?:CR\/|DR\/|P2[AM]\/)?(\d{12})\b/i
   ];
   for (const re of utrPatterns) {
@@ -135,8 +168,14 @@ export async function recordIncomingCredit(prisma, payload) {
     amountInr = parsed.amountInr;
   }
 
+  // Check if this UTR was already used in DownloadOrder before credit arrived
+  const existingOrder = await prisma.downloadOrder.findFirst({
+    where: { utrNumber: utr },
+    select: { id: true, usn: true, createdAt: true }
+  });
+
   const existingRows = await prisma.$queryRawUnsafe(
-    `SELECT utr, sources, amount_inr FROM verified_credits WHERE utr = $1`,
+    `SELECT utr, sources, amount_inr, claimed_by_order_id FROM verified_credits WHERE utr = $1`,
     utr
   );
 
@@ -145,25 +184,41 @@ export async function recordIncomingCredit(prisma, payload) {
     const parts = new Set(String(prev.sources || "").split(",").filter(Boolean));
     parts.add(source);
     const mergedSources = [...parts].join(",");
-    const finalAmt = Math.max(Number(prev.amount_inr) || 0, amountInr);
+    const prevAmt = Number(prev.amount_inr);
+    // Conservative merge: never let a balance misread inflate a smaller verified amount
+    const finalAmt = (Number.isFinite(prevAmt) && prevAmt > 0)
+      ? Math.min(prevAmt, amountInr)
+      : amountInr;
     await prisma.$executeRawUnsafe(
-      `UPDATE verified_credits SET sources = $1, amount_inr = $2 WHERE utr = $3`,
+      `UPDATE verified_credits
+       SET sources = $1,
+           amount_inr = $2,
+           claimed_by_order_id = COALESCE(claimed_by_order_id, $3),
+           claimed_by_usn = COALESCE(claimed_by_usn, $4),
+           claimed_at = COALESCE(claimed_at, $5)
+       WHERE utr = $6`,
       mergedSources,
       finalAmt,
+      existingOrder ? existingOrder.id : null,
+      existingOrder ? existingOrder.usn : null,
+      existingOrder ? existingOrder.createdAt : null,
       utr
     );
     return { ok: true, utr, amountInr: finalAmt, sources: mergedSources, duplicateChannel: true };
   }
 
   await prisma.$executeRawUnsafe(
-    `INSERT INTO verified_credits (utr, amount_inr, source, sources, sender, raw_text)
-     VALUES ($1, $2, $3, $4, $5, $6)`,
+    `INSERT INTO verified_credits (utr, amount_inr, source, sources, sender, raw_text, claimed_by_order_id, claimed_by_usn, claimed_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
     utr,
     amountInr,
     source,
     source,
     sender,
-    (subject ? subject + " | " : "") + rawText
+    (subject ? subject + " | " : "") + rawText,
+    existingOrder ? existingOrder.id : null,
+    existingOrder ? existingOrder.usn : null,
+    existingOrder ? existingOrder.createdAt : null
   );
   return { ok: true, utr, amountInr, sources: source, duplicateChannel: false };
 }
@@ -174,7 +229,7 @@ export async function checkCreditForUnlock(prisma, utr, requiredInr) {
      FROM verified_credits WHERE utr = $1`,
     utr
   );
-  if (rows.length === 0) return { status: "PENDING" };
+  if (rows.length === 0) return { status: "PENDING", credit: null };
   const credit = rows[0];
   if (credit.claimed_by_order_id) return { status: "ALREADY_CLAIMED", credit };
   if (Number(credit.amount_inr) + 0.001 < Number(requiredInr)) {
@@ -188,7 +243,7 @@ export async function claimVerifiedCredit(prisma, utr, orderId, usn) {
     `UPDATE verified_credits
      SET claimed_by_order_id = $1, claimed_by_usn = $2, claimed_at = NOW()
      WHERE utr = $3 AND claimed_by_order_id IS NULL
-     RETURNING utr`,
+     RETURNING utr, amount_inr`,
     orderId,
     usn,
     utr
@@ -196,9 +251,26 @@ export async function claimVerifiedCredit(prisma, utr, orderId, usn) {
   return rows.length > 0;
 }
 
+export async function claimVerifiedCreditAtomic(tx, utr, requiredInr, orderId, usn) {
+  const rows = await tx.$queryRawUnsafe(
+    `UPDATE verified_credits
+     SET claimed_by_order_id = $1, claimed_by_usn = $2, claimed_at = NOW()
+     WHERE utr = $3
+       AND claimed_by_order_id IS NULL
+       AND amount_inr + 0.001 >= $4
+     RETURNING utr, amount_inr, sources`,
+    orderId,
+    usn,
+    utr,
+    Number(requiredInr)
+  );
+  if (rows.length === 0) return { ok: false };
+  return { ok: true, utr: rows[0].utr, amountInr: Number(rows[0].amount_inr), sources: rows[0].sources };
+}
+
 export async function listRecentCredits(prisma, limit = 50) {
   return prisma.$queryRawUnsafe(
-    `SELECT utr, amount_inr, source, sources, sender, received_at, claimed_by_order_id, claimed_by_usn, claimed_at
+    `SELECT utr, amount_inr, source, sources, sender, LEFT(raw_text, 180) AS raw_text, received_at, claimed_by_order_id, claimed_by_usn, claimed_at
      FROM verified_credits
      ORDER BY received_at DESC
      LIMIT $1`,

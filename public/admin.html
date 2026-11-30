@@ -1368,7 +1368,7 @@
             tr.innerHTML =
               "<td style=\"white-space:nowrap\">" + dt + "</td>" +
               "<td style=\"font-family:monospace;font-weight:700\">" + c.utr + "</td>" +
-              "<td><strong>Rs." + c.amount_inr + "</strong></td>" +
+              "<td title=\"" + String(c.raw_text || "").replace(/"/g, "&quot;") + "\"><strong>Rs." + c.amount_inr + "</strong></td>" +
               "<td><span class=\"pill VERIFIED\">" + (c.sources || c.source) + "</span></td>" +
               "<td>" + claimed + "</td>" +
               "<td><button class=\"btn btn-sm btn-danger\" data-del-utr=\"" + c.utr + "\">Del</button></td>";
