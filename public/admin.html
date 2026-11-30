@@ -357,6 +357,47 @@
           </table>
         </div>
       </div>
+    
+      <div class="card" id="namingCard">
+        <h2>Custom Filename Nomenclature (Per Module)</h2>
+        <p style="margin:0 0 12px;font-size:12.5px;color:var(--muted)">
+          Tokens: <code>{fullname}</code>, <code>{FullName}</code>, <code>{firstname}</code>, <code>{FirstName}</code>, <code>{lastname}</code>, <code>{initials}</code>, <code>{usn}</code> / <code>{fullusn}</code>, <code>{USN}</code>, <code>{usn3}</code>, <code>{branch}</code>, <code>{section}</code>, <code>{slot}</code>, <code>{slotname}</code>.
+          Multi-PDF modules strictly prevent PDF 1 &amp; PDF 2 from getting the same name (case-insensitively).
+        </p>
+        <div class="row">
+          <div class="field">
+            <label>Module</label>
+            <select id="nModule"></select>
+          </div>
+          <div class="field" style="max-width:250px">
+            <label>Naming Mode</label>
+            <select id="nMode">
+              <option value="FIXED">Fixed Pattern (e.g. sp001.pdf)</option>
+              <option value="RANDOM_COMBO">Random Combo Pool (Distinct PDF 1 &amp; 2)</option>
+            </select>
+          </div>
+          <div class="field" style="max-width:170px">
+            <label style="display:flex;align-items:center;gap:6px;margin-top:18px;cursor:pointer">
+              <input id="nLower" type="checkbox" style="width:auto" />
+              Force lowercase
+            </label>
+          </div>
+        </div>
+        <div id="nFixedWrap" style="margin-top:10px">
+          <label>Fixed Pattern (for 2+ PDFs, optionally separate per-slot patterns with a comma)</label>
+          <input id="nPattern" placeholder="{fullname}{usn3}" />
+        </div>
+        <div id="nRandomWrap" style="margin-top:10px" class="hidden">
+          <label>Random Combo Pool (one pattern per line — each PDF in a set gets a distinct result)</label>
+          <textarea id="nPool" rows="6" style="font-family:monospace;font-size:12.5px"></textarea>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button id="nPreviewBtn" type="button" class="btn">Preview Sample Filenames</button>
+          <button id="nSaveBtn" type="button" class="btn btn-gold">Save Nomenclature</button>
+          <span id="nStatus" style="font-size:12.5px;font-weight:600;margin-left:6px"></span>
+        </div>
+        <div id="nPreviewBox" style="margin-top:10px;font-size:12.5px;font-family:monospace;background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:10px;display:none"></div>
+      </div>
     </section>
 
     <!-- TAB 3: PDF POOL -->
@@ -1136,6 +1177,111 @@
         dashView.classList.remove("hidden");
         await loadAll();
       }
+    })();
+  </script>
+  <script>
+    (function () {
+      let cachedNamingRules = {};
+      const nModule = document.getElementById("nModule");
+      const nMode = document.getElementById("nMode");
+      const nLower = document.getElementById("nLower");
+      const nPattern = document.getElementById("nPattern");
+      const nPool = document.getElementById("nPool");
+      const nFixedWrap = document.getElementById("nFixedWrap");
+      const nRandomWrap = document.getElementById("nRandomWrap");
+      const nStatus = document.getElementById("nStatus");
+      const nPreviewBox = document.getElementById("nPreviewBox");
+
+      function toggleModeFields() {
+        const isFixed = nMode.value === "FIXED";
+        nFixedWrap.classList.toggle("hidden", !isFixed);
+        nRandomWrap.classList.toggle("hidden", isFixed);
+      }
+
+      function fillRuleForm() {
+        const id = nModule.value;
+        const rule = cachedNamingRules[id];
+        if (!rule) return;
+        nMode.value = rule.mode || "FIXED";
+        nLower.checked = Boolean(rule.forceLowercase);
+        nPattern.value = rule.pattern || "{fullname}{usn3}";
+        nPool.value = Array.isArray(rule.randomPool) ? rule.randomPool.join("\n") : "";
+        toggleModeFields();
+        nPreviewBox.style.display = "none";
+      }
+
+      async function syncNamingUI() {
+        if (typeof cachedModules === "undefined" || !cachedModules.length) return;
+        try {
+          const data = await api("/api/admin/naming-rules");
+          cachedNamingRules = data.rules || {};
+        } catch {
+          return;
+        }
+        const prev = nModule.value;
+        nModule.innerHTML = "";
+        for (const m of cachedModules) {
+          const opt = document.createElement("option");
+          opt.value = m.id;
+          opt.textContent = m.title + " (" + m.filesPerDownload + " PDF" + (m.filesPerDownload > 1 ? "s" : "") + ")";
+          nModule.appendChild(opt);
+        }
+        if (prev && cachedModules.some((m) => m.id === prev)) nModule.value = prev;
+        fillRuleForm();
+      }
+
+      function readRuleForm() {
+        return {
+          mode: nMode.value,
+          pattern: nPattern.value.trim(),
+          randomPool: nPool.value.split(/[\r\n,]+/).map((s) => s.trim()).filter(Boolean),
+          forceLowercase: nLower.checked
+        };
+      }
+
+      nMode.addEventListener("change", toggleModeFields);
+      nModule.addEventListener("change", fillRuleForm);
+
+      document.getElementById("nPreviewBtn").addEventListener("click", async () => {
+        const id = nModule.value;
+        if (!id) return;
+        const data = await api("/api/admin/modules/" + id + "/naming-preview", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ rule: readRuleForm() })
+        });
+        if (!data.ok) return;
+        nPreviewBox.style.display = "block";
+        nPreviewBox.innerHTML =
+          "<div><strong>SP (26BTRCN001):</strong> " + data.sample1.join(" &nbsp;|&nbsp; ") + "</div>" +
+          "<div style=\"margin-top:4px\"><strong>Aarav Sharma (26BTRCN216):</strong> " + data.sample2.join(" &nbsp;|&nbsp; ") + "</div>";
+      });
+
+      document.getElementById("nSaveBtn").addEventListener("click", async () => {
+        const id = nModule.value;
+        if (!id) return;
+        nStatus.textContent = "Saving...";
+        const data = await api("/api/admin/modules/" + id + "/naming", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(readRuleForm())
+        });
+        if (data.ok) {
+          cachedNamingRules[id] = data.rule;
+          nStatus.textContent = "Saved!";
+          nStatus.style.color = "var(--success)";
+          setTimeout(() => (nStatus.textContent = ""), 2500);
+        } else {
+          nStatus.textContent = data.error || "Save failed";
+          nStatus.style.color = "var(--danger)";
+        }
+      });
+
+      const tbody = document.getElementById("modulesTableBody");
+      if (tbody) {
+        new MutationObserver(() => syncNamingUI()).observe(tbody, { childList: true });
+      }
+      setTimeout(syncNamingUI, 600);
     })();
   </script>
 </body>

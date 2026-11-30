@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import {
+  fileURLToPath } from "node:url";
 import express from "express";
 import cookieParser from "cookie-parser";
 import multer from "multer";
@@ -11,7 +12,10 @@ import {
   DEFAULT_STAMP_CONFIG,
   normalizeStampConfig,
   generateStudentFilenames,
-  stampStudentPdf
+  stampStudentPdf,
+  generateModuleFilenames,
+  normalizeNamingRule,
+  getDefaultNamingRule
 } from "./pdfService.js";
 import { buildDownloadsWorkbook } from "./excelService.js";
 import { ensureInitialSeed, syncBuiltInExamplesToModule } from "./seed.js";
@@ -85,6 +89,17 @@ function detectDevice(ua) {
     ? "Linux"
     : "Other";
   return inApp ? `${os} (${inApp})` : os;
+}
+
+async function getNamingRulesMap() {
+  const row = await prisma.appSetting.findUnique({ where: { key: "module_naming_rules" } });
+  if (!row || !row.value) return {};
+  try {
+    const parsed = JSON.parse(row.value);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
 }
 
 async function getSettingsMap() {
@@ -347,11 +362,12 @@ app.post("/api/orders/unlock", async (req, res) => {
     }
 
     // Class-balanced random variant selection per slot
-    const generatedNames = generateStudentFilenames(
-      studentName,
-      usn,
+    const namingRules = await getNamingRulesMap();
+    const generatedNames = generateModuleFilenames(
+      { studentName, usn, branch, section, labDate, labTime, moduleTitle: mod.title, moduleSlug: mod.slug },
       mod.filesPerDownload,
-      Array.isArray(mod.slotLabels) ? mod.slotLabels : []
+      Array.isArray(mod.slotLabels) ? mod.slotLabels : [],
+      namingRules[mod.id] || null
     );
 
     const chosenItems = [];
@@ -1125,6 +1141,64 @@ app.get("/api/admin/export-excel", requireAdmin, async (req, res) => {
 });
 
 // ---------- Admin Settings & QR ----------
+app.get("/api/admin/naming-rules", requireAdmin, async (_req, res) => {
+  try {
+    const [rules, modules] = await Promise.all([
+      getNamingRulesMap(),
+      prisma.module.findMany({ select: { id: true, filesPerDownload: true } })
+    ]);
+    const resolved = {};
+    for (const m of modules) {
+      resolved[m.id] = normalizeNamingRule(rules[m.id], m.filesPerDownload);
+    }
+    res.json({ ok: true, rules: resolved });
+  } catch {
+    res.status(500).json({ ok: false, error: "Failed to load naming rules." });
+  }
+});
+
+app.put("/api/admin/modules/:id/naming", requireAdmin, async (req, res) => {
+  try {
+    const mod = await prisma.module.findUnique({ where: { id: req.params.id } });
+    if (!mod) return res.status(404).json({ ok: false, error: "Module not found." });
+    const rule = normalizeNamingRule(req.body, mod.filesPerDownload);
+    const allRules = await getNamingRulesMap();
+    allRules[mod.id] = rule;
+    await prisma.appSetting.upsert({
+      where: { key: "module_naming_rules" },
+      update: { value: JSON.stringify(allRules) },
+      create: { key: "module_naming_rules", value: JSON.stringify(allRules) }
+    });
+    res.json({ ok: true, rule });
+  } catch {
+    res.status(500).json({ ok: false, error: "Failed to save naming rule." });
+  }
+});
+
+app.post("/api/admin/modules/:id/naming-preview", requireAdmin, async (req, res) => {
+  try {
+    const mod = await prisma.module.findUnique({ where: { id: req.params.id } });
+    if (!mod) return res.status(404).json({ ok: false, error: "Module not found." });
+    const rule = normalizeNamingRule(req.body?.rule, mod.filesPerDownload);
+    const labels = Array.isArray(mod.slotLabels) ? mod.slotLabels : [];
+    const sample1 = generateModuleFilenames(
+      { studentName: "SP", usn: "26BTRCN001", branch: "CSE-General", section: "B" },
+      mod.filesPerDownload,
+      labels,
+      rule
+    );
+    const sample2 = generateModuleFilenames(
+      { studentName: "Aarav Sharma", usn: "26BTRCN216", branch: "CSE-General", section: "B" },
+      mod.filesPerDownload,
+      labels,
+      rule
+    );
+    res.json({ ok: true, sample1, sample2 });
+  } catch {
+    res.status(500).json({ ok: false, error: "Preview failed." });
+  }
+});
+
 app.get("/api/admin/settings", requireAdmin, async (_req, res) => {
   try {
     res.json({ ok: true, settings: await getSettingsMap() });

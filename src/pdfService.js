@@ -177,3 +177,195 @@ export async function stampStudentPdf(pdfBytes, details, stampEnabled = true, st
   const outputBytes = await pdfDoc.save();
   return Buffer.from(outputBytes);
 }
+
+// === CUSTOM NOMENCLATURE ENGINE ===
+export const DEFAULT_RANDOM_COMBO_POOL = [
+  "{firstname}{USN}",
+  "{USN}{FirstName}",
+  "{fullname}{usn}",
+  "{fullusn}",
+  "{fullname}{usn3}",
+  "{usn}_{firstname}",
+  "{firstname}_{usn3}",
+  "{FullName}{usn3}",
+  "{fullusn}_{fullname}",
+  "{firstname}_lab{slot}",
+  "{fullname}_hw{slot}"
+];
+
+export function getDefaultNamingRule(filesPerDownload = 1) {
+  if (Number(filesPerDownload) > 1) {
+    return {
+      mode: "RANDOM_COMBO",
+      pattern: "{fullname}{usn3}_{slot}",
+      randomPool: [...DEFAULT_RANDOM_COMBO_POOL],
+      forceLowercase: false
+    };
+  }
+  return {
+    mode: "FIXED",
+    pattern: "{fullname}{usn3}",
+    randomPool: [...DEFAULT_RANDOM_COMBO_POOL],
+    forceLowercase: true
+  };
+}
+
+export function normalizeNamingRule(raw, filesPerDownload = 1) {
+  const def = getDefaultNamingRule(filesPerDownload);
+  if (!raw || typeof raw !== "object") return def;
+  const mode = raw.mode === "FIXED" || raw.mode === "RANDOM_COMBO" ? raw.mode : def.mode;
+  const pattern = String(raw.pattern ?? def.pattern).trim() || def.pattern;
+  let pool = def.randomPool;
+  if (Array.isArray(raw.randomPool)) {
+    pool = raw.randomPool.map((s) => String(s).trim()).filter(Boolean);
+  } else if (typeof raw.randomPool === "string") {
+    pool = raw.randomPool.split(/[\r\n,]+/).map((s) => s.trim()).filter(Boolean);
+  }
+  if (pool.length === 0) pool = [...def.randomPool];
+  return {
+    mode,
+    pattern,
+    randomPool: pool,
+    forceLowercase: raw.forceLowercase !== undefined ? Boolean(raw.forceLowercase) : def.forceLowercase
+  };
+}
+
+function titleCaseToken(word) {
+  const clean = String(word || "").replace(/[^a-zA-Z0-9]/g, "");
+  if (!clean) return "";
+  return clean.charAt(0).toUpperCase() + clean.slice(1).toLowerCase();
+}
+
+function renderFilenamePattern(pattern, ctx, forceLowercase) {
+  const rawName = toWinAnsiSafe(ctx.studentName || "student");
+  const words = rawName.split(/\s+/).map((w) => w.replace(/[^a-zA-Z0-9]/g, "")).filter(Boolean);
+  const firstRaw = words[0] || "student";
+  const lastRaw = words.length > 1 ? words[words.length - 1] : firstRaw;
+  const fullRaw = words.join("") || "student";
+  const initialsRaw = words.map((w) => w[0]).join("") || firstRaw[0] || "s";
+
+  const usnRaw = toWinAnsiSafe(ctx.usn || "000").replace(/[^a-zA-Z0-9]/g, "") || "000";
+  const usn3Raw = usnRaw.slice(-3);
+  const branchRaw = toWinAnsiSafe(ctx.branch || "cse").replace(/[^a-zA-Z0-9]/g, "") || "cse";
+  const sectionRaw = toWinAnsiSafe(ctx.section || "a").replace(/[^a-zA-Z0-9]/g, "") || "a";
+  const slotNum = String(ctx.slotIndex || 1);
+  const slotNameRaw = toWinAnsiSafe(ctx.slotLabel || ("pdf" + slotNum)).replace(/[^a-zA-Z0-9]/g, "") || ("pdf" + slotNum);
+
+  const tokens = {
+    fullname: fullRaw.toLowerCase(),
+    FullName: words.map(titleCaseToken).join("") || "Student",
+    FULLNAME: fullRaw.toUpperCase(),
+    name: firstRaw.toLowerCase(),
+    Name: titleCaseToken(firstRaw),
+    NAME: firstRaw.toUpperCase(),
+    firstname: firstRaw.toLowerCase(),
+    FirstName: titleCaseToken(firstRaw),
+    FIRSTNAME: firstRaw.toUpperCase(),
+    lastname: lastRaw.toLowerCase(),
+    LastName: titleCaseToken(lastRaw),
+    LASTNAME: lastRaw.toUpperCase(),
+    initials: initialsRaw.toLowerCase(),
+    INITIALS: initialsRaw.toUpperCase(),
+    usn: usnRaw.toLowerCase(),
+    USN: usnRaw.toUpperCase(),
+    fullusn: usnRaw.toLowerCase(),
+    FullUSN: usnRaw.toUpperCase(),
+    FULLUSN: usnRaw.toUpperCase(),
+    usn3: usn3Raw.toLowerCase(),
+    USN3: usn3Raw.toUpperCase(),
+    branch: branchRaw.toLowerCase(),
+    BRANCH: branchRaw.toUpperCase(),
+    section: sectionRaw.toLowerCase(),
+    SECTION: sectionRaw.toUpperCase(),
+    slot: slotNum,
+    slotname: slotNameRaw.toLowerCase(),
+    SlotName: titleCaseToken(slotNameRaw)
+  };
+
+  let base = String(pattern || "{fullname}{usn3}").replace(/\.pdf$/i, "");
+  base = base.replace(/\{([a-zA-Z0-9]+)\}/g, (match, key) => {
+    if (Object.prototype.hasOwnProperty.call(tokens, key)) return tokens[key];
+    const lowerKey = key.toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(tokens, lowerKey)) return tokens[lowerKey];
+    return match;
+  });
+
+  base = base.replace(/[^a-zA-Z0-9_-]+/g, "_").replace(/_+/g, "_").replace(/^[_-]+|[_-]+$/g, "");
+  if (!base) base = tokens.fullname + tokens.usn3;
+  if (forceLowercase) base = base.toLowerCase();
+  return base;
+}
+
+function shuffleCrypto(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(0, i + 1);
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+export function generateModuleFilenames(details, totalFiles = 1, slotLabels = [], rawRule = null) {
+  const count = Math.max(1, Number(totalFiles) || 1);
+  const rule = normalizeNamingRule(rawRule, count);
+  const usedLower = new Set();
+  const results = [];
+
+  const fallbackPool = [
+    "{fullname}{usn3}_part{slot}",
+    "{usn}_lab{slot}",
+    "{firstname}_{usn}_{slot}",
+    "{usn3}_{fullname}_{slot}",
+    "{fullname}_file{slot}"
+  ];
+
+  const ensureUnique = (base, slotIndex) => {
+    let candidate = base;
+    let attempt = 0;
+    while (usedLower.has(candidate.toLowerCase())) {
+      attempt += 1;
+      candidate = attempt === 1 ? base + "_" + slotIndex : base + "_" + slotIndex + "_" + attempt;
+    }
+    usedLower.add(candidate.toLowerCase());
+    return candidate + ".pdf";
+  };
+
+  if (rule.mode === "FIXED") {
+    const perSlotPatterns = rule.pattern.split(/[\r\n,]+/).map((s) => s.trim()).filter(Boolean);
+    for (let i = 0; i < count; i++) {
+      const slotIndex = i + 1;
+      const pat = perSlotPatterns[i] || perSlotPatterns[0] || "{fullname}{usn3}";
+      const base = renderFilenamePattern(
+        pat,
+        { ...details, slotIndex, slotLabel: slotLabels[i] || ("PDF" + slotIndex) },
+        rule.forceLowercase
+      );
+      results.push(ensureUnique(base, slotIndex));
+    }
+    return results;
+  }
+
+  const shuffledUser = shuffleCrypto(rule.randomPool);
+  const shuffledFallback = shuffleCrypto(fallbackPool);
+
+  for (let i = 0; i < count; i++) {
+    const slotIndex = i + 1;
+    const ctx = { ...details, slotIndex, slotLabel: slotLabels[i] || ("PDF" + slotIndex) };
+    let chosenBase = null;
+
+    for (const pat of [...shuffledUser, ...shuffledFallback]) {
+      const candidate = renderFilenamePattern(pat, ctx, rule.forceLowercase);
+      if (!usedLower.has(candidate.toLowerCase())) {
+        chosenBase = candidate;
+        break;
+      }
+    }
+
+    if (!chosenBase) {
+      chosenBase = renderFilenamePattern("{fullname}{usn3}_{slot}", ctx, rule.forceLowercase);
+    }
+    results.push(ensureUnique(chosenBase, slotIndex));
+  }
+
+  return results;
+}
