@@ -1,5 +1,11 @@
 import crypto from "node:crypto";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+import express from "express";
+import cookieParser from "cookie-parser";
+import multer from "multer";
+import archiver from "archiver";
+import { prisma } from "./db.js";
 import {
   ensureVerifiedCreditsTable,
   syncExistingOrdersToCredits,
@@ -14,16 +20,13 @@ import {
   listRecentCredits,
   deleteCreditByUtr
 } from "./paymentVerifier.js";
-
 import { verifyPassword, setAdminCookie, clearAdminCookie, requireAdmin, isValidSessionToken } from "./auth.js";
 import {
   DEFAULT_STAMP_CONFIG,
   normalizeStampConfig,
-  generateStudentFilenames,
-  stampStudentPdf,
   generateModuleFilenames,
   normalizeNamingRule,
-  getDefaultNamingRule
+  stampStudentPdf
 } from "./pdfService.js";
 import { buildDownloadsWorkbook, buildStudentsExcel } from "./excelService.js";
 import { ensureInitialSeed, syncBuiltInExamplesToModule } from "./seed.js";
