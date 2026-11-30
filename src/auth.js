@@ -1,10 +1,10 @@
 import crypto from "node:crypto";
 
-const COOKIE_NAME = "hw_admin_session";
+const COOKIE_NAME = "sp_portal_admin";
 const MAX_AGE_MS = 1000 * 60 * 60 * 12;
 
 function getSecret() {
-  return process.env.SESSION_SECRET || process.env.ADMIN_PASSWORD || "fallback-dev-secret-change-me";
+  return process.env.SESSION_SECRET || process.env.ADMIN_PASSWORD || "sp-portal-dev-secret-change-in-prod";
 }
 
 export function verifyPassword(inputPassword) {

@@ -13,25 +13,37 @@ function formatIST(date) {
 }
 
 function styleHeaderRow(row) {
-  row.height = 24;
+  row.height = 25;
   row.eachCell((cell) => {
     cell.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
-    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF2F3542" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF242933" } };
     cell.alignment = { vertical: "middle", horizontal: "center" };
     cell.border = {
-      top: { style: "thin", color: { argb: "FFD4AF37" } },
-      bottom: { style: "medium", color: { argb: "FFD4AF37" } }
+      top: { style: "thin", color: { argb: "FFC8A02E" } },
+      bottom: { style: "medium", color: { argb: "FFC8A02E" } }
     };
   });
 }
 
-export async function buildDownloadsWorkbook(orders) {
+export async function buildDownloadsWorkbook(orders, templates = [], accessCodes = []) {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "SP Homework Portal";
+  wb.creator = "SP Lab Portal";
   wb.created = new Date();
 
   const classMap = new Map();
   const moduleMap = new Map();
+  const variantMap = new Map();
+
+  for (const tpl of templates) {
+    variantMap.set(tpl.id, {
+      moduleTitle: tpl.module?.title || "",
+      slotIndex: tpl.slotIndex,
+      label: tpl.label,
+      originalFilename: tpl.originalFilename,
+      assigned: 0,
+      downloads: 0
+    });
+  }
 
   for (const ord of orders) {
     if (!classMap.has(ord.classLabel)) {
@@ -42,6 +54,9 @@ export async function buildDownloadsWorkbook(orders) {
         orders: 0,
         fileDownloads: 0,
         revenue: 0,
+        utrPaid: 0,
+        codeBypass: 0,
+        donationSkip: 0,
         verified: 0,
         flagged: 0,
         usns: new Set()
@@ -50,8 +65,11 @@ export async function buildDownloadsWorkbook(orders) {
     const c = classMap.get(ord.classLabel);
     c.orders += 1;
     c.fileDownloads += ord.downloadCount;
-    c.revenue += ord.priceInr;
+    c.revenue += ord.amountPaidInr;
     c.usns.add(ord.usn);
+    if (ord.accessMethod === "UPI_UTR" || ord.accessMethod === "DONATION_PAID") c.utrPaid += 1;
+    if (ord.accessMethod === "ONE_TIME_CODE") c.codeBypass += 1;
+    if (ord.accessMethod === "DONATION_SKIP") c.donationSkip += 1;
     if (ord.utrStatus === "VERIFIED") c.verified += 1;
     if (ord.utrStatus === "FLAGGED") c.flagged += 1;
 
@@ -67,21 +85,41 @@ export async function buildDownloadsWorkbook(orders) {
     const m = moduleMap.get(ord.moduleTitle);
     m.orders += 1;
     m.fileDownloads += ord.downloadCount;
-    m.revenue += ord.priceInr;
+    m.revenue += ord.amountPaidInr;
     m.usns.add(ord.usn);
+
+    for (const item of ord.items) {
+      if (!variantMap.has(item.templateId)) {
+        variantMap.set(item.templateId, {
+          moduleTitle: ord.moduleTitle,
+          slotIndex: item.slotIndex,
+          label: item.templateLabel,
+          originalFilename: "(removed)",
+          assigned: 0,
+          downloads: 0
+        });
+      }
+      const v = variantMap.get(item.templateId);
+      v.assigned += 1;
+      v.downloads += item.downloadCount;
+    }
   }
 
+  // Sheet 1: Class Summary
   const wsClass = wb.addWorksheet("Class Summary", { views: [{ state: "frozen", ySplit: 1 }] });
   wsClass.columns = [
     { header: "Class", key: "classLabel", width: 26 },
     { header: "Branch", key: "branch", width: 18 },
-    { header: "Section", key: "section", width: 12 },
-    { header: "Total Orders", key: "orders", width: 15 },
-    { header: "Unique Students", key: "uniqueStudents", width: 17 },
+    { header: "Section", key: "section", width: 10 },
+    { header: "Total Orders", key: "orders", width: 14 },
+    { header: "Unique Students", key: "uniqueStudents", width: 16 },
     { header: "Total PDF Downloads", key: "fileDownloads", width: 20 },
+    { header: "Paid / UTR Orders", key: "utrPaid", width: 17 },
+    { header: "Code Bypasses", key: "codeBypass", width: 15 },
+    { header: "Donation Skips", key: "donationSkip", width: 15 },
     { header: "Revenue (INR)", key: "revenue", width: 16 },
-    { header: "Verified UTRs", key: "verified", width: 15 },
-    { header: "Flagged UTRs", key: "flagged", width: 15 }
+    { header: "Verified", key: "verified", width: 12 },
+    { header: "Flagged", key: "flagged", width: 12 }
   ];
   styleHeaderRow(wsClass.getRow(1));
 
@@ -94,6 +132,9 @@ export async function buildDownloadsWorkbook(orders) {
       orders: row.orders,
       uniqueStudents: row.usns.size,
       fileDownloads: row.fileDownloads,
+      utrPaid: row.utrPaid,
+      codeBypass: row.codeBypass,
+      donationSkip: row.donationSkip,
       revenue: row.revenue,
       verified: row.verified,
       flagged: row.flagged
@@ -109,57 +150,58 @@ export async function buildDownloadsWorkbook(orders) {
       orders: { formula: `SUM(D2:D${lastClassRow})` },
       uniqueStudents: { formula: `SUM(E2:E${lastClassRow})` },
       fileDownloads: { formula: `SUM(F2:F${lastClassRow})` },
-      revenue: { formula: `SUM(G2:G${lastClassRow})` },
-      verified: { formula: `SUM(H2:H${lastClassRow})` },
-      flagged: { formula: `SUM(I2:I${lastClassRow})` }
+      utrPaid: { formula: `SUM(G2:G${lastClassRow})` },
+      codeBypass: { formula: `SUM(H2:H${lastClassRow})` },
+      donationSkip: { formula: `SUM(I2:I${lastClassRow})` },
+      revenue: { formula: `SUM(J2:J${lastClassRow})` },
+      verified: { formula: `SUM(K2:K${lastClassRow})` },
+      flagged: { formula: `SUM(L2:L${lastClassRow})` }
     });
     totalRow.font = { bold: true };
     totalRow.eachCell((cell) => {
-      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF4EFE1" } };
-      cell.border = { top: { style: "thin", color: { argb: "FF2F3542" } } };
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF7F2E2" } };
+      cell.border = { top: { style: "thin", color: { argb: "FF242933" } } };
     });
   }
   wsClass.getColumn("revenue").numFmt = "₹#,##0";
 
-  const wsModule = wb.addWorksheet("Module Summary", { views: [{ state: "frozen", ySplit: 1 }] });
-  wsModule.columns = [
+  // Sheet 2: Module & Variant Fairness Stats
+  const wsMod = wb.addWorksheet("Module & Variant Stats", { views: [{ state: "frozen", ySplit: 1 }] });
+  wsMod.columns = [
     { header: "Module", key: "moduleTitle", width: 34 },
-    { header: "Total Orders", key: "orders", width: 16 },
-    { header: "Unique Students", key: "uniqueStudents", width: 17 },
-    { header: "Total PDF Downloads", key: "fileDownloads", width: 20 },
-    { header: "Revenue (INR)", key: "revenue", width: 16 }
+    { header: "Slot", key: "slotIndex", width: 10 },
+    { header: "PDF Variant Label", key: "label", width: 30 },
+    { header: "Source Filename", key: "originalFilename", width: 28 },
+    { header: "Times Assigned", key: "assigned", width: 16 },
+    { header: "Total Downloads", key: "downloads", width: 16 }
   ];
-  styleHeaderRow(wsModule.getRow(1));
-  for (const row of moduleMap.values()) {
-    wsModule.addRow({
-      moduleTitle: row.moduleTitle,
-      orders: row.orders,
-      uniqueStudents: row.usns.size,
-      fileDownloads: row.fileDownloads,
-      revenue: row.revenue
-    });
+  styleHeaderRow(wsMod.getRow(1));
+  for (const v of variantMap.values()) {
+    wsMod.addRow(v);
   }
-  wsModule.getColumn("revenue").numFmt = "₹#,##0";
 
+  // Sheet 3: All Downloads Audit Log
   const wsAll = wb.addWorksheet("All Downloads", { views: [{ state: "frozen", ySplit: 1 }] });
   wsAll.columns = [
     { header: "Date & Time (IST)", key: "createdAt", width: 22 },
-    { header: "Student Name", key: "studentName", width: 24 },
-    { header: "USN", key: "usn", width: 16 },
+    { header: "Student Name", key: "studentName", width: 22 },
+    { header: "USN", key: "usn", width: 15 },
     { header: "Branch", key: "branch", width: 16 },
-    { header: "Section", key: "section", width: 10 },
-    { header: "Class", key: "classLabel", width: 24 },
+    { header: "Section", key: "section", width: 9 },
+    { header: "Class", key: "classLabel", width: 23 },
     { header: "Module", key: "moduleTitle", width: 30 },
-    { header: "Price (INR)", key: "priceInr", width: 13 },
-    { header: "UTR Number", key: "utrNumber", width: 18 },
-    { header: "UTR Status", key: "utrStatus", width: 13 },
-    { header: "Selected PDF Variant(s)", key: "variants", width: 34 },
+    { header: "Access Method", key: "accessMethod", width: 16 },
+    { header: "Amount (INR)", key: "amountPaidInr", width: 14 },
+    { header: "UTR / Code", key: "credential", width: 18 },
+    { header: "Status", key: "utrStatus", width: 13 },
+    { header: "Assigned PDF Variant(s)", key: "variants", width: 34 },
     { header: "Generated Filename(s)", key: "filenames", width: 30 },
-    { header: "File Downloads", key: "downloadCount", width: 15 },
-    { header: "IP Address", key: "ipAddress", width: 18 }
+    { header: "File Downloads", key: "downloadCount", width: 14 },
+    { header: "Device", key: "deviceInfo", width: 18 },
+    { header: "IP Address", key: "ipAddress", width: 16 }
   ];
   styleHeaderRow(wsAll.getRow(1));
-  wsAll.autoFilter = "A1:N1";
+  wsAll.autoFilter = "A1:P1";
 
   for (const ord of orders) {
     const r = wsAll.addRow({
@@ -170,12 +212,14 @@ export async function buildDownloadsWorkbook(orders) {
       section: ord.section,
       classLabel: ord.classLabel,
       moduleTitle: ord.moduleTitle,
-      priceInr: ord.priceInr,
-      utrNumber: ord.utrNumber,
+      accessMethod: ord.accessMethod,
+      amountPaidInr: ord.amountPaidInr,
+      credential: ord.utrNumber || ord.codeUsed || "-",
       utrStatus: ord.utrStatus,
       variants: ord.items.map((i) => `[S${i.slotIndex}] ${i.templateLabel}`).join(" | "),
       filenames: ord.items.map((i) => i.generatedFilename).join(" | "),
       downloadCount: ord.downloadCount,
+      deviceInfo: ord.deviceInfo || "",
       ipAddress: ord.ipAddress || ""
     });
     if (ord.utrStatus === "FLAGGED") {
@@ -186,7 +230,57 @@ export async function buildDownloadsWorkbook(orders) {
       r.getCell("utrStatus").font = { color: { argb: "FF166534" }, bold: true };
     }
   }
-  wsAll.getColumn("priceInr").numFmt = "₹#,##0";
+  wsAll.getColumn("amountPaidInr").numFmt = "₹#,##0";
+
+  // Sheet 4: One-Time Codes Log
+  const wsCodes = wb.addWorksheet("Access Codes Log", { views: [{ state: "frozen", ySplit: 1 }] });
+  wsCodes.columns = [
+    { header: "Code", key: "code", width: 18 },
+    { header: "Scope", key: "scope", width: 28 },
+    { header: "Max Uses", key: "maxUses", width: 12 },
+    { header: "Used Count", key: "usedCount", width: 12 },
+    { header: "Active", key: "isActive", width: 10 },
+    { header: "Note", key: "note", width: 22 },
+    { header: "Redeemed By (USN & Time)", key: "redemptions", width: 42 }
+  ];
+  styleHeaderRow(wsCodes.getRow(1));
+  for (const ac of accessCodes) {
+    wsCodes.addRow({
+      code: ac.code,
+      scope: ac.module ? ac.module.title : "All Modules",
+      maxUses: ac.maxUses,
+      usedCount: ac.usedCount,
+      isActive: ac.isActive ? "Yes" : "No",
+      note: ac.note || "",
+      redemptions: (ac.redemptions || [])
+        .map((red) => `${red.usn} (${red.studentName}, ${formatIST(red.redeemedAt)})`)
+        .join(" | ")
+    });
+  }
+
+  // Sheet 5: Flagged & Review
+  const wsFlag = wb.addWorksheet("Flagged & Review", { views: [{ state: "frozen", ySplit: 1 }] });
+  wsFlag.columns = [
+    { header: "Date & Time (IST)", key: "createdAt", width: 22 },
+    { header: "Student Name", key: "studentName", width: 22 },
+    { header: "USN", key: "usn", width: 15 },
+    { header: "Class", key: "classLabel", width: 24 },
+    { header: "Module", key: "moduleTitle", width: 28 },
+    { header: "UTR Number", key: "utrNumber", width: 18 },
+    { header: "IP Address", key: "ipAddress", width: 16 }
+  ];
+  styleHeaderRow(wsFlag.getRow(1));
+  for (const ord of orders.filter((o) => o.utrStatus === "FLAGGED")) {
+    wsFlag.addRow({
+      createdAt: formatIST(ord.createdAt),
+      studentName: ord.studentName,
+      usn: ord.usn,
+      classLabel: ord.classLabel,
+      moduleTitle: ord.moduleTitle,
+      utrNumber: ord.utrNumber,
+      ipAddress: ord.ipAddress || ""
+    });
+  }
 
   return wb.xlsx.writeBuffer();
 }

@@ -4,36 +4,42 @@ import { fileURLToPath } from "node:url";
 import express from "express";
 import cookieParser from "cookie-parser";
 import multer from "multer";
+import archiver from "archiver";
 import { prisma } from "./db.js";
 import { verifyPassword, setAdminCookie, clearAdminCookie, requireAdmin, isValidSessionToken } from "./auth.js";
-import { generateRandomFilename, stampStudentPdf } from "./pdfService.js";
+import {
+  DEFAULT_STAMP_CONFIG,
+  normalizeStampConfig,
+  generateStudentFilenames,
+  stampStudentPdf
+} from "./pdfService.js";
 import { buildDownloadsWorkbook } from "./excelService.js";
-import { ensureInitialSeed } from "./seed.js";
+import { ensureInitialSeed, syncBuiltInExamplesToModule } from "./seed.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, "..", "public");
 
 const app = express();
 app.set("trust proxy", 1);
-app.use(express.json({ limit: "5mb" }));
+app.use(express.json({ limit: "6mb" }));
 app.use(cookieParser());
 app.use(express.static(PUBLIC_DIR));
 
 const pdfUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 15 * 1024 * 1024, files: 10 },
+  limits: { fileSize: 20 * 1024 * 1024, files: 12 },
   fileFilter: (_req, file, cb) => {
-    const isPdf = file.mimetype === "application/pdf" || file.originalname.toLowerCase().endsWith(".pdf");
-    cb(isPdf ? null : new Error("Only PDF files are allowed."), isPdf);
+    const ok = file.mimetype === "application/pdf" || file.originalname.toLowerCase().endsWith(".pdf");
+    cb(ok ? null : new Error("Only PDF files are allowed."), ok);
   }
 });
 
 const imageUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 3 * 1024 * 1024, files: 1 },
+  limits: { fileSize: 4 * 1024 * 1024, files: 1 },
   fileFilter: (_req, file, cb) => {
-    const isImg = /^image\/(png|jpeg|jpg|webp)$/.test(file.mimetype);
-    cb(isImg ? null : new Error("Only PNG, JPG, or WebP images are allowed."), isImg);
+    const ok = /^image\/(png|jpeg|jpg|webp)$/.test(file.mimetype);
+    cb(ok ? null : new Error("Only PNG, JPG, or WebP images are allowed."), ok);
   }
 });
 
@@ -41,7 +47,7 @@ const BLOCKED_UTRS = new Set([
   "000000000000", "111111111111", "222222222222", "333333333333",
   "444444444444", "555555555555", "666666666666", "777777777777",
   "888888888888", "999999999999", "123456789012", "987654321098",
-  "123456123456", "123123123123", "012345678901"
+  "123456123456", "123123123123", "012345678901", "112233445566"
 ]);
 
 function isValidUtr(utr) {
@@ -58,6 +64,29 @@ function slugify(str) {
     .replace(/^-|-$/g, "") || `module-${Date.now()}`;
 }
 
+function detectDevice(ua) {
+  const s = String(ua || "");
+  const inApp = /WhatsApp/i.test(s)
+    ? "WhatsApp WebView"
+    : /Instagram/i.test(s)
+    ? "Instagram WebView"
+    : /FBAN|FBAV/i.test(s)
+    ? "Facebook WebView"
+    : "";
+  const os = /iPhone|iPad/i.test(s)
+    ? "iOS"
+    : /Android/i.test(s)
+    ? "Android"
+    : /Macintosh/i.test(s)
+    ? "macOS"
+    : /Windows/i.test(s)
+    ? "Windows"
+    : /Linux/i.test(s)
+    ? "Linux"
+    : "Other";
+  return inApp ? `${os} (${inApp})` : os;
+}
+
 async function getSettingsMap() {
   const rows = await prisma.appSetting.findMany();
   const map = {};
@@ -65,6 +94,49 @@ async function getSettingsMap() {
   return map;
 }
 
+async function pickClassBalancedTemplate(pool, classLabel, moduleId, slotIndex) {
+  if (pool.length === 1) return pool[0];
+
+  const recentItems = await prisma.downloadOrderItem.findMany({
+    where: {
+      slotIndex,
+      order: { classLabel, moduleId }
+    },
+    select: { templateId: true }
+  });
+
+  const usage = new Map(pool.map((t) => [t.id, 0]));
+  for (const item of recentItems) {
+    if (usage.has(item.templateId)) {
+      usage.set(item.templateId, usage.get(item.templateId) + 1);
+    }
+  }
+
+  let minCount = Infinity;
+  for (const cnt of usage.values()) {
+    if (cnt < minCount) minCount = cnt;
+  }
+
+  const leastUsed = pool.filter((t) => usage.get(t.id) === minCount);
+  return leastUsed[crypto.randomInt(0, leastUsed.length)];
+}
+
+function formatOrderFiles(order, mod) {
+  const slotLabels = Array.isArray(mod.slotLabels) ? mod.slotLabels : [];
+  return {
+    orderToken: order.orderToken,
+    zipUrl: order.items.length > 1 ? `/api/download-zip/${order.orderToken}` : null,
+    files: order.items.map((item) => ({
+      itemId: item.id,
+      slotIndex: item.slotIndex,
+      slotLabel: slotLabels[item.slotIndex - 1] || `PDF File ${item.slotIndex}`,
+      filename: item.generatedFilename,
+      downloadUrl: `/api/download/${order.orderToken}/${item.id}`
+    }))
+  };
+}
+
+// ---------- Health & Pages ----------
 app.get("/api/health", (_req, res) => {
   res.json({ ok: true, time: new Date().toISOString() });
 });
@@ -73,6 +145,7 @@ app.get("/admin", (_req, res) => {
   res.sendFile(path.join(PUBLIC_DIR, "admin.html"));
 });
 
+// ---------- Public Portal API ----------
 app.get("/api/public/config", async (_req, res) => {
   try {
     const [settings, modules] = await Promise.all([
@@ -100,11 +173,16 @@ app.get("/api/public/config", async (_req, res) => {
         id: m.id,
         slug: m.slug,
         title: m.title,
+        subtitle: m.subtitle,
         description: m.description,
+        noticeText: m.noticeText,
         priceInr: m.priceInr,
+        accessMode: m.accessMode,
+        allowOneTimeCode: m.allowOneTimeCode,
         filesPerDownload: m.filesPerDownload,
         slotLabels: Array.isArray(m.slotLabels) ? m.slotLabels : ["PDF File"],
         slotCounts,
+        totalVariants: m.templates.length,
         ready
       };
     });
@@ -112,12 +190,18 @@ app.get("/api/public/config", async (_req, res) => {
     res.json({
       ok: true,
       settings: {
+        portalTitle: settings.portal_title || "MATLAB Lab Portal",
+        portalSubtitle: settings.portal_subtitle || "",
         upiId: settings.upi_id || "",
         upiName: settings.upi_name || "SP",
         qrImageDataUrl: settings.qr_image_data_url || "",
         defaultBranch: settings.default_branch || "CSE-General",
         defaultDate: settings.default_date || "25th November 2026",
-        defaultTime: settings.default_time || "9:00 AM-11:00 AM"
+        defaultTime: settings.default_time || "9:00 AM-11:00 AM",
+        donationTitle: settings.donation_title || "Support Future Versions",
+        donationMessage:
+          settings.donation_message ||
+          "Please consider donating to help me make further versions, or this will be the last version of this."
       },
       modules: publicModules
     });
@@ -135,13 +219,16 @@ app.post("/api/orders/unlock", async (req, res) => {
     const labDate = String(req.body?.labDate || "").trim();
     const labTime = String(req.body?.labTime || "").trim();
     const moduleId = String(req.body?.moduleId || "").trim();
+
+    const requestedMethod = String(req.body?.method || "").trim().toUpperCase();
     const rawUtr = String(req.body?.utrNumber || "").replace(/\s+/g, "");
+    const rawCode = String(req.body?.accessCode || "").trim().toUpperCase();
 
     if (!studentName || !usn || !branch || !section || !labDate || !labTime || !moduleId) {
-      return res.status(400).json({ ok: false, error: "Please fill in all required student fields." });
+      return res.status(400).json({ ok: false, error: "Please fill in all student fields." });
     }
     if (!/^[A-Z0-9]{5,20}$/.test(usn)) {
-      return res.status(400).json({ ok: false, error: "Enter a valid alphanumeric USN." });
+      return res.status(400).json({ ok: false, error: "Enter a valid alphanumeric USN (5–20 characters)." });
     }
 
     const mod = await prisma.module.findUnique({
@@ -155,14 +242,21 @@ app.post("/api/orders/unlock", async (req, res) => {
     });
 
     if (!mod || !mod.isActive) {
-      return res.status(404).json({ ok: false, error: "Selected module is unavailable." });
+      return res.status(404).json({ ok: false, error: "Selected module is not available." });
     }
 
-    const utrNumber = mod.priceInr > 0 ? rawUtr : (rawUtr || "FREE");
-    if (mod.priceInr > 0 && !isValidUtr(utrNumber)) {
-      return res.status(400).json({ ok: false, error: "Enter a valid 12-digit numeric UPI UTR number." });
+    for (let slot = 1; slot <= mod.filesPerDownload; slot++) {
+      if (!mod.templates.some((t) => t.slotIndex === slot)) {
+        return res.status(400).json({
+          ok: false,
+          error: `This module is missing PDFs in Slot ${slot}. Ask admin to upload them.`
+        });
+      }
     }
 
+    const classLabel = `${branch} - Section ${section}`;
+
+    // If this student already unlocked this module, restore their exact assigned variant(s) without charging or burning another code/UTR
     const existingForStudent = await prisma.downloadOrder.findFirst({
       where: { usn, moduleId: mod.id },
       orderBy: { createdAt: "desc" },
@@ -172,105 +266,187 @@ app.post("/api/orders/unlock", async (req, res) => {
     if (existingForStudent) {
       await prisma.downloadOrder.update({
         where: { id: existingForStudent.id },
-        data: {
-          studentName,
-          branch,
-          section,
-          classLabel: `${branch} - Section ${section}`,
-          labDate,
-          labTime
-        }
+        data: { studentName, branch, section, classLabel, labDate, labTime }
       });
-
-      const slotLabels = Array.isArray(mod.slotLabels) ? mod.slotLabels : [];
       return res.json({
         ok: true,
         resumed: true,
-        orderToken: existingForStudent.orderToken,
-        files: existingForStudent.items.map((item) => ({
-          itemId: item.id,
-          slotIndex: item.slotIndex,
-          slotLabel: slotLabels[item.slotIndex - 1] || `File ${item.slotIndex}`,
-          filename: item.generatedFilename,
-          downloadUrl: `/api/download/${existingForStudent.orderToken}/${item.id}`
-        }))
+        ...formatOrderFiles(existingForStudent, mod)
       });
     }
 
-    if (mod.priceInr > 0) {
-      const duplicateUtr = await prisma.downloadOrder.findFirst({
-        where: { utrNumber }
-      });
-      if (duplicateUtr) {
-        return res.status(409).json({
-          ok: false,
-          error: "This UTR number has already been used by another student."
+    // Determine access method & validate credentials
+    let accessMethod = "UPI_UTR";
+    let utrNumber = "";
+    let codeUsed = "";
+    let amountPaidInr = mod.priceInr;
+    let utrStatus = "ACCEPTED";
+    let matchedCodeRecord = null;
+
+    if (mod.accessMode === "FREE" || mod.priceInr === 0) {
+      accessMethod = "FREE";
+      amountPaidInr = 0;
+      utrStatus = "VERIFIED";
+    } else if (mod.accessMode === "DONATION") {
+      if (requestedMethod === "DONATION_PAID") {
+        accessMethod = "DONATION_PAID";
+        utrNumber = isValidUtr(rawUtr) ? rawUtr : "DONATED";
+        amountPaidInr = mod.priceInr;
+        utrStatus = "ACCEPTED";
+      } else {
+        accessMethod = "DONATION_SKIP";
+        amountPaidInr = 0;
+        utrStatus = "VERIFIED";
+      }
+    } else {
+      // PAID_UTR mode (supports UPI UTR or One-Time Access Code)
+      if (requestedMethod === "ONE_TIME_CODE" || (!rawUtr && rawCode)) {
+        if (!mod.allowOneTimeCode) {
+          return res.status(403).json({ ok: false, error: "One-time bypass codes are disabled for this module." });
+        }
+        if (!rawCode) {
+          return res.status(400).json({ ok: false, error: "Enter your one-time access code." });
+        }
+        matchedCodeRecord = await prisma.accessCode.findUnique({
+          where: { code: rawCode },
+          include: { redemptions: true }
         });
+        if (!matchedCodeRecord || !matchedCodeRecord.isActive) {
+          return res.status(403).json({ ok: false, error: "Invalid or disabled access code." });
+        }
+        if (matchedCodeRecord.moduleId && matchedCodeRecord.moduleId !== mod.id) {
+          return res.status(403).json({ ok: false, error: "This access code is not valid for the selected module." });
+        }
+        const alreadyByUsn = matchedCodeRecord.redemptions.find((r) => r.usn === usn);
+        if (!alreadyByUsn && matchedCodeRecord.usedCount >= matchedCodeRecord.maxUses) {
+          return res.status(409).json({ ok: false, error: "This one-time code has already been redeemed." });
+        }
+        accessMethod = "ONE_TIME_CODE";
+        codeUsed = rawCode;
+        amountPaidInr = 0;
+        utrStatus = "VERIFIED";
+      } else {
+        if (!isValidUtr(rawUtr)) {
+          return res.status(400).json({
+            ok: false,
+            error: "Enter a valid 12-digit numeric UPI UTR number (no dummy/repeated digits)."
+          });
+        }
+        const duplicateUtr = await prisma.downloadOrder.findFirst({ where: { utrNumber: rawUtr } });
+        if (duplicateUtr) {
+          return res.status(409).json({
+            ok: false,
+            error: "This UTR number was already used by another student."
+          });
+        }
+        accessMethod = "UPI_UTR";
+        utrNumber = rawUtr;
+        amountPaidInr = mod.priceInr;
+        utrStatus = "ACCEPTED";
       }
     }
+
+    // Class-balanced random variant selection per slot
+    const generatedNames = generateStudentFilenames(
+      studentName,
+      usn,
+      mod.filesPerDownload,
+      Array.isArray(mod.slotLabels) ? mod.slotLabels : []
+    );
 
     const chosenItems = [];
     for (let slot = 1; slot <= mod.filesPerDownload; slot++) {
       const pool = mod.templates.filter((t) => t.slotIndex === slot);
-      if (pool.length === 0) {
-        return res.status(400).json({
-          ok: false,
-          error: `Module is missing PDF templates in Slot ${slot}. Contact admin.`
-        });
-      }
-      const picked = pool[crypto.randomInt(0, pool.length)];
+      const picked = await pickClassBalancedTemplate(pool, classLabel, mod.id, slot);
       chosenItems.push({
         slotIndex: slot,
         templateId: picked.id,
         templateLabel: picked.label,
-        generatedFilename: generateRandomFilename(studentName, usn, slot, mod.filesPerDownload)
+        generatedFilename: generatedNames[slot - 1]
       });
     }
 
-    const orderToken = crypto.randomBytes(16).toString("hex");
-    const classLabel = `${branch} - Section ${section}`;
+    const orderToken = crypto.randomBytes(18).toString("hex");
     const ipAddress = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
+    const userAgent = String(req.headers["user-agent"] || "").slice(0, 260);
+    const deviceInfo = detectDevice(userAgent);
 
-    const order = await prisma.downloadOrder.create({
-      data: {
-        orderToken,
-        studentName,
-        usn,
-        branch,
-        section,
-        classLabel,
-        labDate,
-        labTime,
-        moduleId: mod.id,
-        moduleTitle: mod.title,
-        priceInr: mod.priceInr,
-        utrNumber,
-        utrStatus: mod.priceInr === 0 ? "VERIFIED" : "ACCEPTED",
-        ipAddress,
-        userAgent: String(req.headers["user-agent"] || "").slice(0, 250),
-        items: { create: chosenItems }
-      },
-      include: { items: { orderBy: { slotIndex: "asc" } } }
+    const createdOrder = await prisma.$transaction(async (tx) => {
+      if (matchedCodeRecord) {
+        const freshCode = await tx.accessCode.findUnique({ where: { id: matchedCodeRecord.id } });
+        if (!freshCode || !freshCode.isActive || freshCode.usedCount >= freshCode.maxUses) {
+          const err = new Error("This one-time code was just redeemed by someone else.");
+          err.statusCode = 409;
+          throw err;
+        }
+        await tx.accessCode.update({
+          where: { id: freshCode.id },
+          data: { usedCount: { increment: 1 } }
+        });
+      }
+
+      const ord = await tx.downloadOrder.create({
+        data: {
+          orderToken,
+          studentName,
+          usn,
+          branch,
+          section,
+          classLabel,
+          labDate,
+          labTime,
+          moduleId: mod.id,
+          moduleTitle: mod.title,
+          priceInr: mod.priceInr,
+          amountPaidInr,
+          accessMethod,
+          utrNumber,
+          codeUsed,
+          utrStatus,
+          deviceInfo,
+          ipAddress,
+          userAgent,
+          items: { create: chosenItems }
+        },
+        include: { items: { orderBy: { slotIndex: "asc" } } }
+      });
+
+      if (matchedCodeRecord) {
+        await tx.accessCodeRedemption.create({
+          data: {
+            accessCodeId: matchedCodeRecord.id,
+            usn,
+            studentName,
+            moduleId: mod.id,
+            orderId: ord.id
+          }
+        });
+      }
+
+      for (const item of chosenItems) {
+        await tx.pdfTemplate.update({
+          where: { id: item.templateId },
+          data: { assignedCount: { increment: 1 } }
+        });
+      }
+
+      return ord;
     });
 
-    const slotLabels = Array.isArray(mod.slotLabels) ? mod.slotLabels : [];
     res.json({
       ok: true,
       resumed: false,
-      orderToken: order.orderToken,
-      files: order.items.map((item) => ({
-        itemId: item.id,
-        slotIndex: item.slotIndex,
-        slotLabel: slotLabels[item.slotIndex - 1] || `File ${item.slotIndex}`,
-        filename: item.generatedFilename,
-        downloadUrl: `/api/download/${order.orderToken}/${item.id}`
-      }))
+      ...formatOrderFiles(createdOrder, mod)
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: "Failed to unlock module. Please retry." });
+    if (err.statusCode) {
+      return res.status(err.statusCode).json({ ok: false, error: err.message });
+    }
+    res.status(500).json({ ok: false, error: "Could not unlock download. Please try again." });
   }
 });
 
+// Single personalized PDF stream
 app.get("/api/download/:orderToken/:itemId", async (req, res) => {
   try {
     const { orderToken, itemId } = req.params;
@@ -278,23 +454,13 @@ app.get("/api/download/:orderToken/:itemId", async (req, res) => {
       where: { orderToken },
       include: { items: true }
     });
-
-    if (!order) {
-      return res.status(404).send("Invalid or expired download link.");
-    }
+    if (!order) return res.status(404).send("Invalid download link.");
 
     const item = order.items.find((i) => i.id === itemId);
-    if (!item) {
-      return res.status(404).send("File not found in this order.");
-    }
+    if (!item) return res.status(404).send("Requested file not found in this order.");
 
-    const template = await prisma.pdfTemplate.findUnique({
-      where: { id: item.templateId }
-    });
-
-    if (!template) {
-      return res.status(404).send("Underlying template PDF was removed by admin.");
-    }
+    const template = await prisma.pdfTemplate.findUnique({ where: { id: item.templateId } });
+    if (!template) return res.status(404).send("Template was removed by admin.");
 
     const stampedBuffer = await stampStudentPdf(
       template.pdfData,
@@ -334,9 +500,72 @@ app.get("/api/download/:orderToken/:itemId", async (req, res) => {
   }
 });
 
+// Bundle ZIP stream for Set-of-2 / Set-of-N modules
+app.get("/api/download-zip/:orderToken", async (req, res) => {
+  try {
+    const { orderToken } = req.params;
+    const order = await prisma.downloadOrder.findUnique({
+      where: { orderToken },
+      include: { items: { orderBy: { slotIndex: "asc" } } }
+    });
+    if (!order || order.items.length === 0) return res.status(404).send("Invalid bundle link.");
+
+    const stampedFiles = [];
+    for (const item of order.items) {
+      const tpl = await prisma.pdfTemplate.findUnique({ where: { id: item.templateId } });
+      if (!tpl) continue;
+      const buf = await stampStudentPdf(
+        tpl.pdfData,
+        {
+          studentName: order.studentName,
+          usn: order.usn,
+          branch: order.branch,
+          section: order.section,
+          labDate: order.labDate,
+          labTime: order.labTime,
+          moduleTitle: order.moduleTitle,
+          generatedFilename: item.generatedFilename
+        },
+        tpl.stampEnabled,
+        tpl.stampConfig
+      );
+      stampedFiles.push({ item, buf });
+    }
+
+    if (stampedFiles.length === 0) return res.status(404).send("No templates available for this bundle.");
+
+    await prisma.$transaction([
+      prisma.downloadOrder.update({
+        where: { id: order.id },
+        data: { downloadCount: { increment: stampedFiles.length } }
+      }),
+      ...stampedFiles.map(({ item }) =>
+        prisma.downloadOrderItem.update({
+          where: { id: item.id },
+          data: { downloadCount: { increment: 1 } }
+        })
+      )
+    ]);
+
+    const zipFilename = `${order.usn.toLowerCase()}_bundle.zip`;
+    res.setHeader("Content-Type", "application/zip");
+    res.setHeader("Content-Disposition", `attachment; filename="${zipFilename}"`);
+    res.setHeader("Cache-Control", "no-store");
+
+    const archive = archiver("zip", { zlib: { level: 6 } });
+    archive.pipe(res);
+    for (const { item, buf } of stampedFiles) {
+      archive.append(buf, { name: item.generatedFilename.replace(/[^a-zA-Z0-9._-]/g, "_") });
+    }
+    await archive.finalize();
+  } catch (err) {
+    res.status(500).send("Error building ZIP bundle.");
+  }
+});
+
+// ---------- Admin Auth ----------
 app.post("/api/admin/login", (req, res) => {
-  const { password } = req.body || {};
-  if (!verifyPassword(password)) {
+  if (!verifyPassword(req.body?.password)) {
     return res.status(401).json({ ok: false, error: "Invalid admin password." });
   }
   setAdminCookie(res);
@@ -349,29 +578,45 @@ app.post("/api/admin/logout", (_req, res) => {
 });
 
 app.get("/api/admin/me", (req, res) => {
-  const authed = isValidSessionToken(req.cookies?.hw_admin_session);
-  res.json({ ok: true, authenticated: authed });
+  res.json({ ok: true, authenticated: isValidSessionToken(req.cookies?.sp_portal_admin) });
 });
 
+// ---------- Admin Analytics ----------
 app.get("/api/admin/stats", requireAdmin, async (_req, res) => {
   try {
-    const orders = await prisma.downloadOrder.findMany({
-      orderBy: { createdAt: "desc" },
-      include: { items: { orderBy: { slotIndex: "asc" } } }
-    });
+    const [orders, templates] = await Promise.all([
+      prisma.downloadOrder.findMany({
+        orderBy: { createdAt: "desc" },
+        include: { items: { orderBy: { slotIndex: "asc" } } }
+      }),
+      prisma.pdfTemplate.findMany({
+        select: {
+          id: true,
+          moduleId: true,
+          slotIndex: true,
+          label: true,
+          assignedCount: true,
+          module: { select: { title: true } }
+        }
+      })
+    ]);
 
     const uniqueUsns = new Set();
     let totalRevenue = 0;
     let totalFileDownloads = 0;
     let flaggedCount = 0;
+    let codeBypassCount = 0;
+
     const byClassMap = new Map();
     const byModuleMap = new Map();
+    const byDayMap = new Map();
 
     for (const o of orders) {
       uniqueUsns.add(o.usn);
-      totalRevenue += o.priceInr;
+      totalRevenue += o.amountPaidInr;
       totalFileDownloads += o.downloadCount;
       if (o.utrStatus === "FLAGGED") flaggedCount += 1;
+      if (o.accessMethod === "ONE_TIME_CODE") codeBypassCount += 1;
 
       if (!byClassMap.has(o.classLabel)) {
         byClassMap.set(o.classLabel, {
@@ -387,21 +632,25 @@ app.get("/api/admin/stats", requireAdmin, async (_req, res) => {
       const c = byClassMap.get(o.classLabel);
       c.orders += 1;
       c.fileDownloads += o.downloadCount;
-      c.revenue += o.priceInr;
+      c.revenue += o.amountPaidInr;
       c.usns.add(o.usn);
 
-      if (!byModuleMap.has(o.moduleTitle)) {
-        byModuleMap.set(o.moduleTitle, {
+      if (!byModuleMap.has(o.moduleId)) {
+        byModuleMap.set(o.moduleId, {
+          moduleId: o.moduleId,
           moduleTitle: o.moduleTitle,
           orders: 0,
           fileDownloads: 0,
           revenue: 0
         });
       }
-      const m = byModuleMap.get(o.moduleTitle);
+      const m = byModuleMap.get(o.moduleId);
       m.orders += 1;
       m.fileDownloads += o.downloadCount;
-      m.revenue += o.priceInr;
+      m.revenue += o.amountPaidInr;
+
+      const dayKey = new Date(o.createdAt).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+      byDayMap.set(dayKey, (byDayMap.get(dayKey) || 0) + 1);
     }
 
     const byClass = [...byClassMap.values()]
@@ -417,6 +666,10 @@ app.get("/api/admin/stats", requireAdmin, async (_req, res) => {
       .sort((a, b) => b.orders - a.orders);
 
     const byModule = [...byModuleMap.values()].sort((a, b) => b.orders - a.orders);
+    const byDay = [...byDayMap.entries()]
+      .map(([date, ordersCount]) => ({ date, orders: ordersCount }))
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .slice(-14);
 
     res.json({
       ok: true,
@@ -425,10 +678,19 @@ app.get("/api/admin/stats", requireAdmin, async (_req, res) => {
         totalFileDownloads,
         uniqueStudents: uniqueUsns.size,
         totalRevenue,
+        codeBypassCount,
         flaggedCount
       },
       byClass,
       byModule,
+      byDay,
+      variantStats: templates.map((t) => ({
+        id: t.id,
+        moduleTitle: t.module?.title || "",
+        slotIndex: t.slotIndex,
+        label: t.label,
+        assignedCount: t.assignedCount
+      })),
       orders: orders.map((o) => ({
         id: o.id,
         createdAt: o.createdAt,
@@ -440,9 +702,13 @@ app.get("/api/admin/stats", requireAdmin, async (_req, res) => {
         moduleId: o.moduleId,
         moduleTitle: o.moduleTitle,
         priceInr: o.priceInr,
+        amountPaidInr: o.amountPaidInr,
+        accessMethod: o.accessMethod,
         utrNumber: o.utrNumber,
+        codeUsed: o.codeUsed,
         utrStatus: o.utrStatus,
         downloadCount: o.downloadCount,
+        deviceInfo: o.deviceInfo,
         ipAddress: o.ipAddress,
         items: o.items
       }))
@@ -452,6 +718,7 @@ app.get("/api/admin/stats", requireAdmin, async (_req, res) => {
   }
 });
 
+// ---------- Admin Modules ----------
 app.get("/api/admin/modules", requireAdmin, async (_req, res) => {
   try {
     const modules = await prisma.module.findMany({
@@ -468,13 +735,14 @@ app.get("/api/admin/modules", requireAdmin, async (_req, res) => {
             stampEnabled: true,
             stampConfig: true,
             isActive: true,
+            assignedCount: true,
             createdAt: true
           }
         },
         _count: { select: { orders: true } }
       }
     });
-    res.json({ ok: true, modules });
+    res.json({ ok: true, modules, defaultStampConfig: DEFAULT_STAMP_CONFIG });
   } catch (err) {
     res.status(500).json({ ok: false, error: "Failed to load modules." });
   }
@@ -483,29 +751,37 @@ app.get("/api/admin/modules", requireAdmin, async (_req, res) => {
 app.post("/api/admin/modules", requireAdmin, async (req, res) => {
   try {
     const title = String(req.body?.title || "").trim();
+    const subtitle = String(req.body?.subtitle || "").trim();
     const description = String(req.body?.description || "").trim();
+    const noticeText = String(req.body?.noticeText || "").trim();
     const priceInr = Math.max(0, Number.parseInt(req.body?.priceInr ?? 20, 10) || 0);
+    const accessMode = ["PAID_UTR", "DONATION", "FREE"].includes(req.body?.accessMode)
+      ? req.body.accessMode
+      : "PAID_UTR";
+    const allowOneTimeCode = req.body?.allowOneTimeCode !== false;
     const filesPerDownload = Math.min(4, Math.max(1, Number.parseInt(req.body?.filesPerDownload ?? 1, 10) || 1));
     const rawLabels = Array.isArray(req.body?.slotLabels) ? req.body.slotLabels : [];
     const slotLabels = Array.from({ length: filesPerDownload }, (_, i) =>
       String(rawLabels[i] || `Slot ${i + 1} PDF`).trim()
     );
 
-    if (!title) {
-      return res.status(400).json({ ok: false, error: "Module title is required." });
-    }
+    if (!title) return res.status(400).json({ ok: false, error: "Module title is required." });
 
     const baseSlug = slugify(title);
-    const existingSlug = await prisma.module.findUnique({ where: { slug: baseSlug } });
-    const slug = existingSlug ? `${baseSlug}-${Date.now().toString(36)}` : baseSlug;
+    const exists = await prisma.module.findUnique({ where: { slug: baseSlug } });
+    const slug = exists ? `${baseSlug}-${Date.now().toString(36)}` : baseSlug;
     const count = await prisma.module.count();
 
     const mod = await prisma.module.create({
       data: {
         slug,
         title,
+        subtitle,
         description,
+        noticeText,
         priceInr,
+        accessMode,
+        allowOneTimeCode,
         filesPerDownload,
         slotLabels,
         isActive: true,
@@ -520,18 +796,22 @@ app.post("/api/admin/modules", requireAdmin, async (req, res) => {
 
 app.patch("/api/admin/modules/:id", requireAdmin, async (req, res) => {
   try {
-    const { id } = req.params;
     const data = {};
     if (req.body?.title !== undefined) data.title = String(req.body.title).trim();
+    if (req.body?.subtitle !== undefined) data.subtitle = String(req.body.subtitle).trim();
     if (req.body?.description !== undefined) data.description = String(req.body.description).trim();
+    if (req.body?.noticeText !== undefined) data.noticeText = String(req.body.noticeText).trim();
     if (req.body?.priceInr !== undefined) data.priceInr = Math.max(0, Number.parseInt(req.body.priceInr, 10) || 0);
+    if (["PAID_UTR", "DONATION", "FREE"].includes(req.body?.accessMode)) data.accessMode = req.body.accessMode;
+    if (req.body?.allowOneTimeCode !== undefined) data.allowOneTimeCode = Boolean(req.body.allowOneTimeCode);
     if (req.body?.filesPerDownload !== undefined) {
       data.filesPerDownload = Math.min(4, Math.max(1, Number.parseInt(req.body.filesPerDownload, 10) || 1));
     }
     if (Array.isArray(req.body?.slotLabels)) data.slotLabels = req.body.slotLabels.map((s) => String(s).trim());
     if (req.body?.isActive !== undefined) data.isActive = Boolean(req.body.isActive);
+    if (req.body?.sortOrder !== undefined) data.sortOrder = Number.parseInt(req.body.sortOrder, 10) || 0;
 
-    const mod = await prisma.module.update({ where: { id }, data });
+    const mod = await prisma.module.update({ where: { id: req.params.id }, data });
     res.json({ ok: true, module: mod });
   } catch (err) {
     res.status(500).json({ ok: false, error: "Failed to update module." });
@@ -547,22 +827,33 @@ app.delete("/api/admin/modules/:id", requireAdmin, async (req, res) => {
   }
 });
 
-app.post("/api/admin/modules/:id/templates", requireAdmin, pdfUpload.array("pdfs", 10), async (req, res) => {
+// One-click replace/sync the 5 built-in executed Lab-1 Examples PDFs
+app.post("/api/admin/modules/:id/sync-seed", requireAdmin, async (req, res) => {
   try {
-    const { id } = req.params;
-    const files = req.files || [];
-    if (files.length === 0) {
-      return res.status(400).json({ ok: false, error: "Please attach at least one PDF file." });
-    }
+    const count = await syncBuiltInExamplesToModule(req.params.id, true);
+    res.json({ ok: true, count });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: "Failed to sync built-in PDFs." });
+  }
+});
 
-    const mod = await prisma.module.findUnique({ where: { id } });
-    if (!mod) {
-      return res.status(404).json({ ok: false, error: "Module not found." });
-    }
+// ---------- Admin PDF Templates & Calibrator ----------
+app.post("/api/admin/modules/:id/templates", requireAdmin, pdfUpload.array("pdfs", 12), async (req, res) => {
+  try {
+    const files = req.files || [];
+    if (files.length === 0) return res.status(400).json({ ok: false, error: "Attach at least one PDF file." });
+
+    const mod = await prisma.module.findUnique({ where: { id: req.params.id } });
+    if (!mod) return res.status(404).json({ ok: false, error: "Module not found." });
 
     const slotIndex = Math.min(mod.filesPerDownload, Math.max(1, Number.parseInt(req.body?.slotIndex ?? 1, 10) || 1));
     const stampEnabled = req.body?.stampEnabled !== "false";
+    const replaceSlot = req.body?.replaceSlot === "true";
     const labelPrefix = String(req.body?.label || "").trim();
+
+    if (replaceSlot) {
+      await prisma.pdfTemplate.deleteMany({ where: { moduleId: mod.id, slotIndex } });
+    }
 
     const created = [];
     for (let i = 0; i < files.length; i++) {
@@ -580,6 +871,7 @@ app.post("/api/admin/modules/:id/templates", requireAdmin, pdfUpload.array("pdfs
           pdfData: f.buffer,
           fileSize: f.size,
           stampEnabled,
+          stampConfig: DEFAULT_STAMP_CONFIG,
           isActive: true
         },
         select: {
@@ -589,8 +881,9 @@ app.post("/api/admin/modules/:id/templates", requireAdmin, pdfUpload.array("pdfs
           originalFilename: true,
           fileSize: true,
           stampEnabled: true,
+          stampConfig: true,
           isActive: true,
-          createdAt: true
+          assignedCount: true
         }
       });
       created.push(tpl);
@@ -598,7 +891,7 @@ app.post("/api/admin/modules/:id/templates", requireAdmin, pdfUpload.array("pdfs
 
     res.json({ ok: true, templates: created });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message || "Failed to upload PDF template(s)." });
+    res.status(500).json({ ok: false, error: err.message || "Failed to upload PDF(s)." });
   }
 });
 
@@ -609,6 +902,7 @@ app.patch("/api/admin/templates/:id", requireAdmin, async (req, res) => {
     if (req.body?.isActive !== undefined) data.isActive = Boolean(req.body.isActive);
     if (req.body?.stampEnabled !== undefined) data.stampEnabled = Boolean(req.body.stampEnabled);
     if (req.body?.slotIndex !== undefined) data.slotIndex = Math.max(1, Number.parseInt(req.body.slotIndex, 10) || 1);
+    if (req.body?.stampConfig !== undefined) data.stampConfig = normalizeStampConfig(req.body.stampConfig);
 
     const tpl = await prisma.pdfTemplate.update({
       where: { id: req.params.id },
@@ -620,6 +914,7 @@ app.patch("/api/admin/templates/:id", requireAdmin, async (req, res) => {
         originalFilename: true,
         fileSize: true,
         stampEnabled: true,
+        stampConfig: true,
         isActive: true
       }
     });
@@ -646,10 +941,29 @@ app.get("/api/admin/templates/:id/preview", requireAdmin, async (req, res) => {
     });
     if (!tpl) return res.status(404).send("Template not found.");
 
+    const baseCfg = normalizeStampConfig(tpl.stampConfig);
+    const overrideCfg = { ...baseCfg };
+    const numericKeys = [
+      "x", "topOffset", "lineGap", "fontSize",
+      "wipeX", "wipeYOffset", "wipeWidth", "wipeHeight",
+      "extraMaskPage", "extraMaskX", "extraMaskY", "extraMaskW", "extraMaskH"
+    ];
+    for (const k of numericKeys) {
+      if (req.query[k] !== undefined && req.query[k] !== "") {
+        const n = Number(req.query[k]);
+        if (Number.isFinite(n)) overrideCfg[k] = n;
+      }
+    }
+    if (req.query.extraMaskText !== undefined) {
+      overrideCfg.extraMaskText = String(req.query.extraMaskText);
+    }
+
+    const stampOn = req.query.stampEnabled !== undefined ? req.query.stampEnabled !== "false" : tpl.stampEnabled;
+
     const stamped = await stampStudentPdf(
       tpl.pdfData,
       {
-        studentName: "Test Student",
+        studentName: "Aarav Sharma",
         usn: "26BTRCN999",
         branch: "CSE-General",
         section: "B",
@@ -658,18 +972,90 @@ app.get("/api/admin/templates/:id/preview", requireAdmin, async (req, res) => {
         moduleTitle: tpl.module.title,
         generatedFilename: `preview_${tpl.originalFilename}`
       },
-      tpl.stampEnabled,
-      tpl.stampConfig
+      stampOn,
+      overrideCfg
     );
 
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `inline; filename="preview_${tpl.originalFilename}"`);
+    res.setHeader("Cache-Control", "no-store");
     res.send(stamped);
   } catch (err) {
     res.status(500).send("Preview generation failed.");
   }
 });
 
+// ---------- Admin One-Time Access Codes ----------
+app.get("/api/admin/codes", requireAdmin, async (_req, res) => {
+  try {
+    const codes = await prisma.accessCode.findMany({
+      orderBy: { createdAt: "desc" },
+      include: {
+        module: { select: { id: true, title: true } },
+        redemptions: { orderBy: { redeemedAt: "desc" } }
+      }
+    });
+    res.json({ ok: true, codes });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: "Failed to load access codes." });
+  }
+});
+
+app.post("/api/admin/codes", requireAdmin, async (req, res) => {
+  try {
+    const customCode = String(req.body?.code || "").trim().toUpperCase();
+    const count = Math.min(25, Math.max(1, Number.parseInt(req.body?.count ?? 1, 10) || 1));
+    const maxUses = Math.min(500, Math.max(1, Number.parseInt(req.body?.maxUses ?? 1, 10) || 1));
+    const moduleId = req.body?.moduleId ? String(req.body.moduleId).trim() : null;
+    const prefix = String(req.body?.prefix || "SP").trim().toUpperCase().replace(/[^A-Z0-9]/g, "") || "SP";
+    const note = String(req.body?.note || "").trim();
+
+    const created = [];
+    if (customCode) {
+      const rec = await prisma.accessCode.create({
+        data: { code: customCode, moduleId, maxUses, note, isActive: true }
+      });
+      created.push(rec);
+    } else {
+      const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      for (let i = 0; i < count; i++) {
+        let randPart = "";
+        for (let j = 0; j < 6; j++) randPart += alphabet[crypto.randomInt(0, alphabet.length)];
+        const genCode = `${prefix}-${randPart}`;
+        const rec = await prisma.accessCode.create({
+          data: { code: genCode, moduleId, maxUses, note, isActive: true }
+        });
+        created.push(rec);
+      }
+    }
+    res.json({ ok: true, codes: created });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: "Code creation failed (code may already exist)." });
+  }
+});
+
+app.patch("/api/admin/codes/:id", requireAdmin, async (req, res) => {
+  try {
+    const data = {};
+    if (req.body?.isActive !== undefined) data.isActive = Boolean(req.body.isActive);
+    if (req.body?.maxUses !== undefined) data.maxUses = Math.max(1, Number.parseInt(req.body.maxUses, 10) || 1);
+    const code = await prisma.accessCode.update({ where: { id: req.params.id }, data });
+    res.json({ ok: true, code });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: "Failed to update access code." });
+  }
+});
+
+app.delete("/api/admin/codes/:id", requireAdmin, async (req, res) => {
+  try {
+    await prisma.accessCode.delete({ where: { id: req.params.id } });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: "Failed to delete access code." });
+  }
+});
+
+// ---------- Admin Orders & Excel ----------
 app.patch("/api/admin/orders/:id/status", requireAdmin, async (req, res) => {
   try {
     const status = String(req.body?.utrStatus || "").toUpperCase();
@@ -686,35 +1072,62 @@ app.patch("/api/admin/orders/:id/status", requireAdmin, async (req, res) => {
   }
 });
 
+app.delete("/api/admin/orders/:id", requireAdmin, async (req, res) => {
+  try {
+    await prisma.downloadOrder.delete({ where: { id: req.params.id } });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: "Failed to delete order." });
+  }
+});
+
 app.get("/api/admin/export-excel", requireAdmin, async (req, res) => {
   try {
     const where = {};
     if (req.query.classLabel) where.classLabel = String(req.query.classLabel);
     if (req.query.moduleId) where.moduleId = String(req.query.moduleId);
 
-    const orders = await prisma.downloadOrder.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      include: { items: { orderBy: { slotIndex: "asc" } } }
-    });
+    const [orders, templates, accessCodes] = await Promise.all([
+      prisma.downloadOrder.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        include: { items: { orderBy: { slotIndex: "asc" } } }
+      }),
+      prisma.pdfTemplate.findMany({
+        select: {
+          id: true,
+          slotIndex: true,
+          label: true,
+          originalFilename: true,
+          module: { select: { title: true } }
+        }
+      }),
+      prisma.accessCode.findMany({
+        orderBy: { createdAt: "desc" },
+        include: {
+          module: { select: { title: true } },
+          redemptions: { orderBy: { redeemedAt: "desc" } }
+        }
+      })
+    ]);
 
-    const buffer = await buildDownloadsWorkbook(orders);
+    const buffer = await buildDownloadsWorkbook(orders, templates, accessCodes);
     const stamp = new Date().toISOString().slice(0, 10);
-    res.setHeader(
-      "Content-Type",
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-    );
-    res.setHeader("Content-Disposition", `attachment; filename="homework_downloads_${stamp}.xlsx"`);
+    const suffix = req.query.classLabel
+      ? `_${String(req.query.classLabel).replace(/[^a-zA-Z0-9]+/g, "_")}`
+      : "";
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition", `attachment; filename="sp_portal_report${suffix}_${stamp}.xlsx"`);
     res.send(Buffer.from(buffer));
   } catch (err) {
-    res.status(500).json({ ok: false, error: "Failed to export Excel file." });
+    res.status(500).json({ ok: false, error: "Failed to generate Excel workbook." });
   }
 });
 
+// ---------- Admin Settings & QR ----------
 app.get("/api/admin/settings", requireAdmin, async (_req, res) => {
   try {
-    const settings = await getSettingsMap();
-    res.json({ ok: true, settings });
+    res.json({ ok: true, settings: await getSettingsMap() });
   } catch (err) {
     res.status(500).json({ ok: false, error: "Failed to load settings." });
   }
@@ -722,7 +1135,17 @@ app.get("/api/admin/settings", requireAdmin, async (_req, res) => {
 
 app.post("/api/admin/settings", requireAdmin, async (req, res) => {
   try {
-    const allowed = ["upi_id", "upi_name", "default_branch", "default_date", "default_time"];
+    const allowed = [
+      "portal_title",
+      "portal_subtitle",
+      "upi_id",
+      "upi_name",
+      "default_branch",
+      "default_date",
+      "default_time",
+      "donation_title",
+      "donation_message"
+    ];
     for (const key of allowed) {
       if (req.body?.[key] !== undefined) {
         await prisma.appSetting.upsert({
@@ -740,9 +1163,7 @@ app.post("/api/admin/settings", requireAdmin, async (req, res) => {
 
 app.post("/api/admin/settings/qr", requireAdmin, imageUpload.single("qr"), async (req, res) => {
   try {
-    if (!req.file) {
-      return res.status(400).json({ ok: false, error: "Please select a QR image." });
-    }
+    if (!req.file) return res.status(400).json({ ok: false, error: "Select a QR image first." });
     const dataUrl = `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}`;
     await prisma.appSetting.upsert({
       where: { key: "qr_image_data_url" },
@@ -755,10 +1176,21 @@ app.post("/api/admin/settings/qr", requireAdmin, imageUpload.single("qr"), async
   }
 });
 
-app.use((err, _req, res, _next) => {
-  if (err) {
-    return res.status(400).json({ ok: false, error: err.message || "Bad request." });
+app.delete("/api/admin/settings/qr", requireAdmin, async (_req, res) => {
+  try {
+    await prisma.appSetting.upsert({
+      where: { key: "qr_image_data_url" },
+      update: { value: "" },
+      create: { key: "qr_image_data_url", value: "" }
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: "Failed to remove QR image." });
   }
+});
+
+app.use((err, _req, res, _next) => {
+  if (err) return res.status(400).json({ ok: false, error: err.message || "Bad request." });
 });
 
 const PORT = Number(process.env.PORT || 3000);
@@ -766,10 +1198,10 @@ const PORT = Number(process.env.PORT || 3000);
 ensureInitialSeed()
   .then(() => {
     app.listen(PORT, "0.0.0.0", () => {
-      console.log(`Portal server running on port ${PORT}`);
+      console.log(`SP Lab Portal listening on port ${PORT}`);
     });
   })
   .catch((err) => {
-    console.error("Startup failed:", err);
+    console.error("Failed to boot server:", err);
     process.exit(1);
   });

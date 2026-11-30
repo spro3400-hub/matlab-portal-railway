@@ -3,35 +3,37 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Admin — MATLAB Lab Portal</title>
+  <title>Admin Command Center — SP Lab Portal</title>
   <style>
     :root {
-      --bg: #f4f5f7;
+      --bg: #f3f5f8;
       --surface: #ffffff;
-      --gunmetal: #2f3542;
-      --muted: #57606f;
-      --gold: #c59b27;
-      --border: #e2e5ec;
+      --gunmetal: #242933;
+      --gunmetal-2: #343b48;
+      --muted: #647082;
+      --gold: #c8a02e;
+      --gold-deep: #9e7b18;
+      --border: #e2e6ee;
       --danger: #dc2626;
       --success: #16a34a;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
       background: var(--bg);
       color: var(--gunmetal);
-      padding: 20px 16px 60px;
+      padding: 20px 16px 64px;
     }
-    .container { max-width: 1140px; margin: 0 auto; }
+    .container { max-width: 1200px; margin: 0 auto; }
     .login-card {
-      max-width: 380px;
+      max-width: 390px;
       margin: 90px auto;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 18px;
+      border-radius: 20px;
       padding: 28px;
-      box-shadow: 0 14px 36px rgba(47, 53, 66, 0.08);
+      box-shadow: 0 18px 46px rgba(36, 41, 51, 0.09);
     }
     .header {
       display: flex;
@@ -41,13 +43,8 @@
       gap: 12px;
       margin-bottom: 18px;
     }
-    .header h1 { margin: 0; font-size: 20px; }
-    .tabs {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-bottom: 18px;
-    }
+    .header h1 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
     .tab-btn {
       padding: 9px 15px;
       border-radius: 10px;
@@ -58,25 +55,29 @@
       font-size: 13px;
       cursor: pointer;
     }
-    .tab-btn.active {
-      background: var(--gunmetal);
-      color: #f3d778;
-      border-color: var(--gunmetal);
-    }
+    .tab-btn.active { background: var(--gunmetal); color: #f3d778; border-color: var(--gunmetal); }
+
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
       gap: 12px;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
     .kpi {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 16px;
+      padding: 15px;
     }
-    .kpi-label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .kpi-label { font-size: 11.5px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
     .kpi-val { font-size: 26px; font-weight: 800; margin-top: 4px; }
+
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -84,17 +85,18 @@
       padding: 18px;
       margin-bottom: 16px;
     }
-    .card h2 { margin: 0 0 12px; font-size: 16px; }
+    .card h2 { margin: 0 0 12px; font-size: 15.5px; font-weight: 700; }
     .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
-    .field { flex: 1; min-width: 170px; }
-    label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    .field { flex: 1; min-width: 155px; }
+    label { display: block; font-size: 11.5px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
     input, select, textarea {
       width: 100%;
       padding: 9px 11px;
-      border: 1px solid #d1d5db;
+      border: 1px solid #d1d6df;
       border-radius: 9px;
-      font-size: 13.5px;
+      font-size: 13px;
       font-family: inherit;
+      background: #ffffff;
     }
     .btn {
       padding: 9px 14px;
@@ -102,44 +104,98 @@
       border: 1px solid var(--border);
       background: #ffffff;
       color: var(--gunmetal);
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 600;
       cursor: pointer;
       text-decoration: none;
       display: inline-block;
+      white-space: nowrap;
     }
     .btn-dark { background: var(--gunmetal); color: #f3d778; border-color: var(--gunmetal); }
-    .btn-gold { background: linear-gradient(135deg, #d4af37, #b0891c); color: #ffffff; border: none; }
+    .btn-gold { background: linear-gradient(135deg, #d7b13f, #a67f17); color: #ffffff; border: none; }
     .btn-danger { background: #fef2f2; color: var(--danger); border-color: #fecaca; }
-    .btn-sm { padding: 5px 9px; font-size: 12px; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td {
-      padding: 10px 8px;
-      border-bottom: 1px solid var(--border);
-      text-align: left;
-      vertical-align: middle;
-    }
-    th { font-size: 11.5px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.03em; }
+    .btn-sm { padding: 5px 9px; font-size: 11.5px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12.8px; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+    th { font-size: 11px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.03em; }
     .table-wrap { overflow-x: auto; }
+
     .pill {
       display: inline-block;
       padding: 2px 8px;
       border-radius: 999px;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
+      white-space: nowrap;
     }
     .pill.ACCEPTED { background: #e0f2fe; color: #0369a1; }
     .pill.VERIFIED { background: #dcfce7; color: #166534; }
     .pill.FLAGGED { background: #fee2e2; color: #991b1b; }
-    .bar-bg { width: 110px; height: 8px; border-radius: 999px; background: #e5e7eb; overflow: hidden; }
-    .bar-fill { height: 100%; background: var(--gold); }
+    .pill.CODE { background: #f3e8ff; color: #6b21a8; }
+    .pill.SKIP { background: #fef3c7; color: #92400e; }
+    .pill.AVAIL { background: #dcfce7; color: #166534; }
+    .pill.EXHAUSTED { background: #f1f5f9; color: #475569; }
+
+    .chart-bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; font-size: 12.5px; }
+    .chart-bar-label { width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+    .chart-bar-track { flex: 1; height: 11px; border-radius: 999px; background: #eef0f4; overflow: hidden; }
+    .chart-bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--gunmetal), var(--gold)); }
+    .chart-bar-val { width: 70px; text-align: right; font-weight: 700; color: var(--gunmetal-2); font-size: 12px; }
+
+    /* Calibrator Modal */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(18, 22, 29, 0.65);
+      backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 9999;
+    }
+    .modal-bg.open { display: flex; }
+    .cal-modal {
+      width: 100%;
+      max-width: 1060px;
+      max-height: 92vh;
+      background: #ffffff;
+      border-radius: 18px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.3);
+    }
+    .cal-head {
+      padding: 14px 18px;
+      background: var(--gunmetal);
+      color: #ffffff;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .cal-body {
+      display: grid;
+      grid-template-columns: 330px 1fr;
+      flex: 1;
+      overflow: hidden;
+      min-height: 520px;
+    }
+    @media (max-width: 820px) {
+      .cal-body { grid-template-columns: 1fr; overflow-y: auto; }
+    }
+    .cal-controls { padding: 16px; border-right: 1px solid var(--border); overflow-y: auto; }
+    .cal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .cal-preview { background: #e5e7eb; display: flex; flex-direction: column; }
+    .cal-preview iframe { width: 100%; height: 100%; min-height: 480px; border: none; }
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
   <div id="loginView" class="login-card">
-    <h2 style="margin:0 0 8px">Admin Sign In</h2>
-    <p style="margin:0 0 16px;font-size:13px;color:var(--muted)">Enter your Railway ADMIN_PASSWORD to manage modules, PDFs, and Excel logs.</p>
+    <h2 style="margin:0 0 6px">Admin Command Center</h2>
+    <p style="margin:0 0 16px;font-size:13px;color:var(--muted)">Sign in with your Railway <code>ADMIN_PASSWORD</code>.</p>
     <form id="loginForm">
       <label for="adminPass">Password</label>
       <input id="adminPass" type="password" required />
@@ -150,32 +206,46 @@
 
   <div id="dashView" class="container hidden">
     <div class="header">
-      <h1>Admin Dashboard — MATLAB Lab Portal</h1>
+      <h1>Admin Command Center — SP Lab Portal</h1>
       <div class="row">
         <a href="/api/admin/export-excel" class="btn btn-gold">Download Full Excel (.xlsx)</a>
-        <a href="/" class="btn">Student View</a>
+        <a href="/" class="btn">Student Portal</a>
         <button id="logoutBtn" class="btn">Logout</button>
       </div>
     </div>
 
     <div class="tabs">
-      <button class="tab-btn active" data-tab="analytics">Analytics & Class Downloads</button>
+      <button class="tab-btn active" data-tab="analytics">Overview & Class Downloads</button>
       <button class="tab-btn" data-tab="modules">Modules & Pricing</button>
-      <button class="tab-btn" data-tab="pdfs">PDF Pool (Random Selection)</button>
-      <button class="tab-btn" data-tab="settings">UPI & Portal Settings</button>
+      <button class="tab-btn" data-tab="pdfs">PDF Pool & Stamp Calibrator</button>
+      <button class="tab-btn" data-tab="codes">One-Time Access Codes</button>
+      <button class="tab-btn" data-tab="settings">UPI, QR & Portal Settings</button>
     </div>
 
+    <!-- TAB 1: ANALYTICS -->
     <section id="tab-analytics">
       <div class="kpi-grid">
-        <div class="kpi"><div class="kpi-label">Total Unlocks / Orders</div><div id="kOrders" class="kpi-val">0</div></div>
-        <div class="kpi"><div class="kpi-label">Total PDF Downloads</div><div id="kDownloads" class="kpi-val">0</div></div>
-        <div class="kpi"><div class="kpi-label">Unique Students (USN)</div><div id="kStudents" class="kpi-val">0</div></div>
+        <div class="kpi"><div class="kpi-label">Total Unlocks</div><div id="kOrders" class="kpi-val">0</div></div>
+        <div class="kpi"><div class="kpi-label">PDF File Downloads</div><div id="kDownloads" class="kpi-val">0</div></div>
+        <div class="kpi"><div class="kpi-label">Unique Students</div><div id="kStudents" class="kpi-val">0</div></div>
         <div class="kpi"><div class="kpi-label">Recorded Revenue</div><div id="kRevenue" class="kpi-val">₹0</div></div>
+        <div class="kpi"><div class="kpi-label">Code Bypasses</div><div id="kCodes" class="kpi-val">0</div></div>
         <div class="kpi"><div class="kpi-label">Flagged UTRs</div><div id="kFlagged" class="kpi-val">0</div></div>
       </div>
 
-      <div class="card">
-        <h2>Total Downloads by Class</h2>
+      <div class="charts-grid">
+        <div class="card" style="margin-bottom:0">
+          <h2>Downloads by Class</h2>
+          <div id="classChart"></div>
+        </div>
+        <div class="card" style="margin-bottom:0">
+          <h2>Random Variant Fairness</h2>
+          <div id="variantChart"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <h2>Total Downloads by Each Class</h2>
         <div class="table-wrap">
           <table>
             <thead>
@@ -183,10 +253,9 @@
                 <th>Class</th>
                 <th>Orders</th>
                 <th>Unique Students</th>
-                <th>Total File Downloads</th>
+                <th>Total PDF Downloads</th>
                 <th>Revenue</th>
-                <th>Share</th>
-                <th>Export</th>
+                <th>Per-Class Excel</th>
               </tr>
             </thead>
             <tbody id="classTableBody"></tbody>
@@ -196,10 +265,18 @@
 
       <div class="card">
         <div class="header" style="margin-bottom:10px">
-          <h2 style="margin:0">Who Downloaded What (Audit Log)</h2>
+          <h2 style="margin:0">Who Used the App & Downloaded What</h2>
           <div class="row">
-            <select id="filterClass" style="width:200px"><option value="">All Classes</option></select>
-            <input id="searchOrders" placeholder="Search Name / USN / UTR..." style="width:220px" />
+            <select id="filterClass" style="width:185px"><option value="">All Classes</option></select>
+            <select id="filterMethod" style="width:165px">
+              <option value="">All Access Methods</option>
+              <option value="UPI_UTR">UPI UTR</option>
+              <option value="ONE_TIME_CODE">One-Time Code</option>
+              <option value="DONATION_PAID">Donation Paid</option>
+              <option value="DONATION_SKIP">Donation Skipped</option>
+              <option value="FREE">Free</option>
+            </select>
+            <input id="searchOrders" placeholder="Search Name / USN / UTR / Code..." style="width:220px" />
           </div>
         </div>
         <div class="table-wrap">
@@ -210,11 +287,11 @@
                 <th>Student</th>
                 <th>Class</th>
                 <th>Module</th>
-                <th>Selected PDF(s)</th>
-                <th>Price</th>
-                <th>UTR</th>
+                <th>Assigned PDF(s)</th>
+                <th>Method / Amt</th>
+                <th>UTR / Code</th>
                 <th>Status</th>
-                <th>Action</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody id="ordersTableBody"></tbody>
@@ -223,40 +300,53 @@
       </div>
     </section>
 
+    <!-- TAB 2: MODULES -->
     <section id="tab-modules" class="hidden">
       <div class="card">
         <h2>Create New Homework Module</h2>
         <form id="createModuleForm">
           <div class="row">
-            <div class="field"><label>Module Title</label><input id="mTitle" required placeholder="e.g. Module 2 - Lab 3" /></div>
-            <div class="field" style="max-width:140px"><label>Price (₹)</label><input id="mPrice" type="number" min="0" value="20" required /></div>
-            <div class="field" style="max-width:180px">
-              <label>PDFs per Download</label>
+            <div class="field"><label>Module Title</label><input id="mTitle" required placeholder="e.g. Module 2: Calculus Labs" /></div>
+            <div class="field"><label>Subtitle</label><input id="mSubtitle" placeholder="e.g. Set of 2 Executed MATLAB PDFs" /></div>
+            <div class="field" style="max-width:120px"><label>Price (₹)</label><input id="mPrice" type="number" min="0" value="20" required /></div>
+            <div class="field" style="max-width:170px">
+              <label>Access Mode</label>
+              <select id="mAccessMode">
+                <option value="PAID_UTR">Paid (UPI + UTR)</option>
+                <option value="DONATION">Donation Pop-up</option>
+                <option value="FREE">Free Download</option>
+              </select>
+            </div>
+            <div class="field" style="max-width:160px">
+              <label>PDFs per Set</label>
               <select id="mFiles">
-                <option value="1">1 (Single Random PDF)</option>
-                <option value="2">2 (Set of 2 PDFs)</option>
-                <option value="3">3 (Set of 3 PDFs)</option>
+                <option value="1">1 (Single PDF)</option>
+                <option value="2">2 (Set of 2)</option>
+                <option value="3">3 (Set of 3)</option>
+                <option value="4">4 (Set of 4)</option>
               </select>
             </div>
           </div>
           <div class="row" style="margin-top:10px">
-            <div class="field"><label>Description</label><input id="mDesc" placeholder="Short description shown to students" /></div>
-            <div class="field"><label>Slot Labels (comma-separated for Sets)</label><input id="mSlots" placeholder="e.g. Lab-1 Exercises PDF, Lab-2 Application PDF" /></div>
-            <button type="submit" class="btn btn-dark">Add Module</button>
+            <div class="field"><label>Description</label><input id="mDesc" placeholder="Short description shown on student card" /></div>
+            <div class="field"><label>Notice / Warning Banner (Optional)</label><input id="mNotice" placeholder="e.g. Strict non-refundable notice..." /></div>
+            <div class="field"><label>Slot Labels (comma-separated)</label><input id="mSlots" placeholder="Lab-1 Exercises PDF, Lab-2 Application PDF" /></div>
+            <button type="submit" class="btn btn-dark">Create Module</button>
           </div>
         </form>
       </div>
 
       <div class="card">
-        <h2>Existing Modules</h2>
+        <h2>Manage Modules & Pricing</h2>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Title</th>
+                <th>Module</th>
                 <th>Price (₹)</th>
-                <th>Set Size</th>
-                <th>PDF Pool</th>
+                <th>Gate Mode</th>
+                <th>Allow Codes</th>
+                <th>Set / Pool</th>
                 <th>Orders</th>
                 <th>Visible</th>
                 <th>Actions</th>
@@ -268,6 +358,7 @@
       </div>
     </section>
 
+    <!-- TAB 3: PDF POOL -->
     <section id="tab-pdfs" class="hidden">
       <div class="card">
         <h2>Upload PDFs into Random Selection Pool</h2>
@@ -277,7 +368,7 @@
               <label>Target Module</label>
               <select id="uModule" required></select>
             </div>
-            <div class="field" style="max-width:210px">
+            <div class="field" style="max-width:230px">
               <label>Target Slot</label>
               <select id="uSlot"></select>
             </div>
@@ -288,36 +379,104 @@
           </div>
           <div class="row" style="margin-top:10px">
             <div class="field">
-              <label>Select 1 or More PDF Files</label>
+              <label>Select 1 to 12 PDF Files</label>
               <input id="uFiles" type="file" accept="application/pdf,.pdf" multiple required />
             </div>
-            <div class="field" style="max-width:260px">
-              <label style="display:flex;align-items:center;gap:6px;margin-top:20px;cursor:pointer">
+            <div class="field" style="max-width:210px">
+              <label style="display:flex;align-items:center;gap:6px;margin-top:18px;cursor:pointer">
                 <input id="uStamp" type="checkbox" checked style="width:auto" />
-                Stamp Page 1 Header (Name/USN/etc.)
+                Stamp Page 1 Header
+              </label>
+            </div>
+            <div class="field" style="max-width:220px">
+              <label style="display:flex;align-items:center;gap:6px;margin-top:18px;cursor:pointer;color:var(--danger)">
+                <input id="uReplace" type="checkbox" style="width:auto" />
+                Replace all existing in slot
               </label>
             </div>
             <button id="uSubmit" type="submit" class="btn btn-gold">Upload PDF(s)</button>
           </div>
-          <div id="uploadMsg" style="margin-top:8px;font-size:13px;font-weight:600"></div>
+          <div id="uploadMsg" style="margin-top:8px;font-size:12.5px;font-weight:600"></div>
         </form>
       </div>
 
       <div id="pdfPoolsContainer"></div>
     </section>
 
+    <!-- TAB 4: ONE-TIME ACCESS CODES -->
+    <section id="tab-codes" class="hidden">
+      <div class="card">
+        <h2>Generate One-Time Bypass Codes</h2>
+        <form id="createCodeForm">
+          <div class="row">
+            <div class="field">
+              <label>Custom Code (leave blank to auto-generate)</label>
+              <input id="cCustom" placeholder="e.g. VIP-SPARSH-01" style="text-transform:uppercase" />
+            </div>
+            <div class="field" style="max-width:110px">
+              <label>Prefix</label>
+              <input id="cPrefix" value="SP" style="text-transform:uppercase" />
+            </div>
+            <div class="field" style="max-width:110px">
+              <label>How Many</label>
+              <input id="cCount" type="number" min="1" max="25" value="3" />
+            </div>
+            <div class="field" style="max-width:110px">
+              <label>Max Uses</label>
+              <input id="cMaxUses" type="number" min="1" max="500" value="1" />
+            </div>
+            <div class="field">
+              <label>Module Scope</label>
+              <select id="cModule"><option value="">All Modules</option></select>
+            </div>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <div class="field"><label>Note (Optional)</label><input id="cNote" placeholder="e.g. Friend / CR / Testing" /></div>
+            <button type="submit" class="btn btn-dark">Generate Code(s)</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>All Access Codes</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Scope</th>
+                <th>Uses</th>
+                <th>Status</th>
+                <th>Note</th>
+                <th>Redeemed By (USN)</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="codesTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: SETTINGS -->
     <section id="tab-settings" class="hidden">
       <div class="card">
-        <h2>UPI & Default Form Settings</h2>
+        <h2>Portal, UPI & Donation Pop-up Settings</h2>
         <form id="settingsForm">
           <div class="row">
+            <div class="field"><label>Portal Title</label><input id="sTitle" /></div>
+            <div class="field"><label>Portal Subtitle</label><input id="sSub" /></div>
+          </div>
+          <div class="row" style="margin-top:10px">
             <div class="field"><label>UPI ID</label><input id="sUpiId" placeholder="yourupi@bank" /></div>
             <div class="field"><label>Payee Display Name</label><input id="sUpiName" placeholder="SP" /></div>
             <div class="field"><label>Default Branch</label><input id="sBranch" /></div>
+            <div class="field"><label>Default Date</label><input id="sDate" /></div>
+            <div class="field"><label>Default Time</label><input id="sTime" /></div>
           </div>
           <div class="row" style="margin-top:10px">
-            <div class="field"><label>Default Lab Date</label><input id="sDate" /></div>
-            <div class="field"><label>Default Lab Time</label><input id="sTime" /></div>
+            <div class="field" style="max-width:280px"><label>Donation Modal Title</label><input id="sDonTitle" /></div>
+            <div class="field"><label>Donation Modal Message</label><input id="sDonMsg" /></div>
             <button type="submit" class="btn btn-dark">Save Settings</button>
           </div>
         </form>
@@ -326,31 +485,76 @@
       <div class="card">
         <h2>UPI QR Code Image</h2>
         <div class="row">
-          <div class="field"><label>Upload QR Image (PNG / JPG)</label><input id="qrFile" type="file" accept="image/png,image/jpeg,image/webp" /></div>
+          <div class="field"><label>Upload QR Image (PNG / JPG / WebP)</label><input id="qrFile" type="file" accept="image/png,image/jpeg,image/webp" /></div>
           <button id="qrUploadBtn" class="btn btn-gold" type="button">Upload QR</button>
+          <button id="qrRemoveBtn" class="btn btn-danger" type="button">Remove QR</button>
         </div>
         <div id="qrPreviewWrap" style="margin-top:14px"></div>
       </div>
     </section>
   </div>
 
+  <!-- LIVE STAMP CALIBRATOR MODAL -->
+  <div id="calModal" class="modal-bg">
+    <div class="cal-modal">
+      <div class="cal-head">
+        <strong id="calTitle">Stamp Alignment Calibrator</strong>
+        <button id="calCloseBtn" class="btn btn-sm" type="button">Close</button>
+      </div>
+      <div class="cal-body">
+        <div class="cal-controls">
+          <p style="margin:0 0 12px;font-size:12px;color:var(--muted)">
+            Adjust coordinates in PDF points (1 inch = 72 pt) for Page 1 Name/USN/Branch/Section/Date/Time stamping.
+          </p>
+          <div class="cal-grid">
+            <div><label>Text X</label><input id="calX" type="number" step="0.5" /></div>
+            <div><label>Top Offset</label><input id="calTop" type="number" step="0.5" /></div>
+            <div><label>Line Gap</label><input id="calGap" type="number" step="0.5" /></div>
+            <div><label>Font Size</label><input id="calSize" type="number" step="0.5" /></div>
+            <div><label>Wipe X</label><input id="calWipeX" type="number" step="1" /></div>
+            <div><label>Wipe Y Pad</label><input id="calWipeYOff" type="number" step="1" /></div>
+            <div><label>Wipe Width</label><input id="calWipeW" type="number" step="2" /></div>
+            <div><label>Wipe Height</label><input id="calWipeH" type="number" step="2" /></div>
+          </div>
+          <hr style="border:none;border-top:1px solid var(--border);margin:14px 0" />
+          <div style="font-size:12px;font-weight:700;margin-bottom:6px">Optional Extra Page Mask (e.g. Page 12 Trace)</div>
+          <div class="cal-grid">
+            <div><label>Page # (0=off)</label><input id="calExPage" type="number" min="0" /></div>
+            <div><label>Mask X</label><input id="calExX" type="number" /></div>
+            <div><label>Mask Y</label><input id="calExY" type="number" /></div>
+            <div><label>Mask Width</label><input id="calExW" type="number" /></div>
+            <div><label>Mask Height</label><input id="calExH" type="number" /></div>
+            <div><label>Overlay Text</label><input id="calExText" placeholder="{{NAME}} / {{USN}}" /></div>
+          </div>
+          <div class="row" style="margin-top:14px">
+            <button id="calPreviewBtn" class="btn" type="button" style="flex:1">Refresh Preview</button>
+            <button id="calSaveBtn" class="btn btn-gold" type="button" style="flex:1">Save Config</button>
+          </div>
+        </div>
+        <div class="cal-preview">
+          <iframe id="calIframe" title="Stamped PDF Preview"></iframe>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script>
     let cachedStats = null;
     let cachedModules = [];
+    let cachedCodes = [];
+    let defaultStampCfg = {};
+    let calibratingTplId = null;
 
     const loginView = document.getElementById("loginView");
     const dashView = document.getElementById("dashView");
 
     function showTab(name) {
       document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
-      ["analytics", "modules", "pdfs", "settings"].forEach((t) => {
+      ["analytics", "modules", "pdfs", "codes", "settings"].forEach((t) => {
         document.getElementById("tab-" + t).classList.toggle("hidden", t !== name);
       });
     }
-
-    document.querySelectorAll(".tab-btn").forEach((b) => {
-      b.addEventListener("click", () => showTab(b.dataset.tab));
-    });
+    document.querySelectorAll(".tab-btn").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
 
     async function api(url, opts) {
       const res = await fetch(url, opts);
@@ -363,17 +567,43 @@
     }
 
     async function loadAll() {
-      const [stats, mods, sets] = await Promise.all([
+      const [stats, mods, codes, sets] = await Promise.all([
         api("/api/admin/stats"),
         api("/api/admin/modules"),
+        api("/api/admin/codes"),
         api("/api/admin/settings")
       ]);
       cachedStats = stats;
       cachedModules = mods.modules || [];
+      defaultStampCfg = mods.defaultStampConfig || {};
+      cachedCodes = codes.codes || [];
       renderStats();
       renderModules();
       renderPdfPools();
+      renderCodes();
       renderSettings(sets.settings || {});
+    }
+
+    function renderBarChart(containerId, items, suffix = "") {
+      const el = document.getElementById(containerId);
+      el.innerHTML = "";
+      if (!items.length) {
+        el.innerHTML = '<span style="font-size:12.5px;color:var(--muted)">No data recorded yet.</span>';
+        return;
+      }
+      const maxVal = Math.max(1, ...items.map((i) => i.value));
+      for (const item of items) {
+        const pct = Math.round((item.value / maxVal) * 100);
+        const row = document.createElement("div");
+        row.className = "chart-bar-row";
+        row.innerHTML = `
+          <div class="chart-bar-label" title="${item.label}"></div>
+          <div class="chart-bar-track"><div class="chart-bar-fill" style="width:${pct}%"></div></div>
+          <div class="chart-bar-val">${item.value}${suffix}</div>
+        `;
+        row.querySelector(".chart-bar-label").textContent = item.label;
+        el.appendChild(row);
+      }
     }
 
     function renderStats() {
@@ -382,7 +612,19 @@
       document.getElementById("kDownloads").textContent = s.totalFileDownloads;
       document.getElementById("kStudents").textContent = s.uniqueStudents;
       document.getElementById("kRevenue").textContent = "₹" + s.totalRevenue;
+      document.getElementById("kCodes").textContent = s.codeBypassCount;
       document.getElementById("kFlagged").textContent = s.flaggedCount;
+
+      renderBarChart(
+        "classChart",
+        cachedStats.byClass.slice(0, 8).map((c) => ({ label: c.classLabel, value: c.orders })),
+        " ord"
+      );
+      renderBarChart(
+        "variantChart",
+        (cachedStats.variantStats || []).slice(0, 8).map((v) => ({ label: v.label, value: v.assignedCount })),
+        " uses"
+      );
 
       const cBody = document.getElementById("classTableBody");
       cBody.innerHTML = "";
@@ -396,7 +638,6 @@
         opt.textContent = `${c.classLabel} (${c.orders})`;
         filterSel.appendChild(opt);
 
-        const pct = s.totalOrders ? Math.round((c.orders / s.totalOrders) * 100) : 0;
         const tr = document.createElement("tr");
         tr.innerHTML = `
           <td><strong>${c.classLabel}</strong></td>
@@ -404,10 +645,12 @@
           <td>${c.uniqueStudents}</td>
           <td>${c.fileDownloads}</td>
           <td>₹${c.revenue}</td>
-          <td><div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div></td>
-          <td><a class="btn btn-sm" href="/api/admin/export-excel?classLabel=${encodeURIComponent(c.classLabel)}">Excel</a></td>
+          <td><a class="btn btn-sm" href="/api/admin/export-excel?classLabel=${encodeURIComponent(c.classLabel)}">Download Class Excel</a></td>
         `;
         cBody.appendChild(tr);
+      }
+      if (!cachedStats.byClass.length) {
+        cBody.innerHTML = '<tr><td colspan="6" style="color:var(--muted)">No class downloads yet.</td></tr>';
       }
       filterSel.value = prevFilter;
       renderOrdersTable();
@@ -415,14 +658,16 @@
 
     function renderOrdersTable() {
       const cls = document.getElementById("filterClass").value;
+      const method = document.getElementById("filterMethod").value;
       const q = document.getElementById("searchOrders").value.trim().toLowerCase();
       const body = document.getElementById("ordersTableBody");
       body.innerHTML = "";
 
       const filtered = (cachedStats?.orders || []).filter((o) => {
         if (cls && o.classLabel !== cls) return false;
+        if (method && o.accessMethod !== method) return false;
         if (q) {
-          const hay = `${o.studentName} ${o.usn} ${o.utrNumber} ${o.moduleTitle}`.toLowerCase();
+          const hay = `${o.studentName} ${o.usn} ${o.utrNumber} ${o.codeUsed} ${o.moduleTitle}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -430,23 +675,30 @@
 
       for (const o of filtered) {
         const dt = new Date(o.createdAt).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-        const variants = o.items.map((i) => i.templateLabel).join(", ");
+        const variants = o.items.map((i) => `[S${i.slotIndex}] ${i.templateLabel}`).join("<br>");
+        const cred = o.utrNumber || o.codeUsed || "-";
+        const methodPill = o.accessMethod === "ONE_TIME_CODE" ? "CODE" : o.accessMethod === "DONATION_SKIP" ? "SKIP" : "ACCEPTED";
+
         const tr = document.createElement("tr");
         tr.innerHTML = `
-          <td>${dt}</td>
-          <td><strong>${o.studentName}</strong><br><span style="font-size:11.5px;color:var(--muted)">${o.usn}</span></td>
+          <td style="white-space:nowrap">${dt}</td>
+          <td><strong>${o.studentName}</strong><br><span style="font-size:11px;color:var(--muted)">${o.usn} • ${o.deviceInfo || ""}</span></td>
           <td>${o.classLabel}</td>
           <td>${o.moduleTitle}</td>
-          <td style="font-size:12px">${variants}</td>
-          <td>₹${o.priceInr}</td>
-          <td style="font-family:monospace">${o.utrNumber}</td>
+          <td style="font-size:11.5px">${variants}</td>
+          <td><span class="pill ${methodPill}">${o.accessMethod}</span><br><strong style="font-size:12px">₹${o.amountPaidInr}</strong></td>
+          <td style="font-family:monospace;font-size:12px">${cred}</td>
           <td><span class="pill ${o.utrStatus}">${o.utrStatus}</span></td>
-          <td>
+          <td style="white-space:nowrap">
             <button class="btn btn-sm" onclick="setOrderStatus('${o.id}','VERIFIED')">Verify</button>
             <button class="btn btn-sm btn-danger" onclick="setOrderStatus('${o.id}','FLAGGED')">Flag</button>
+            <button class="btn btn-sm" onclick="deleteOrder('${o.id}')">Del</button>
           </td>
         `;
         body.appendChild(tr);
+      }
+      if (!filtered.length) {
+        body.innerHTML = '<tr><td colspan="9" style="color:var(--muted)">No matching download records.</td></tr>';
       }
     }
 
@@ -458,41 +710,60 @@
       });
       await loadAll();
     };
+    window.deleteOrder = async (id) => {
+      if (!confirm("Delete this order record permanently?")) return;
+      await api(`/api/admin/orders/${id}`, { method: "DELETE" });
+      await loadAll();
+    };
 
     function renderModules() {
       const body = document.getElementById("modulesTableBody");
       body.innerHTML = "";
       const uMod = document.getElementById("uModule");
-      const prevMod = uMod.value;
+      const cMod = document.getElementById("cModule");
+      const prevU = uMod.value;
+      const prevC = cMod.value;
       uMod.innerHTML = "";
+      cMod.innerHTML = '<option value="">All Modules</option>';
 
       for (const m of cachedModules) {
-        const opt = document.createElement("option");
-        opt.value = m.id;
-        opt.textContent = `${m.title} (Set of ${m.filesPerDownload})`;
-        uMod.appendChild(opt);
+        const opt1 = document.createElement("option");
+        opt1.value = m.id;
+        opt1.textContent = `${m.title} (Set of ${m.filesPerDownload})`;
+        uMod.appendChild(opt1);
+
+        const opt2 = document.createElement("option");
+        opt2.value = m.id;
+        opt2.textContent = m.title;
+        cMod.appendChild(opt2);
 
         const activePool = m.templates.filter((t) => t.isActive).length;
         const tr = document.createElement("tr");
         tr.innerHTML = `
-          <td><strong>${m.title}</strong><br><span style="font-size:11.5px;color:var(--muted)">${m.description || ""}</span></td>
-          <td><input type="number" min="0" value="${m.priceInr}" style="width:82px" onchange="updateModulePrice('${m.id}', this.value)" /></td>
-          <td>${m.filesPerDownload} PDF(s)</td>
-          <td>${activePool} active / ${m.templates.length} total</td>
+          <td><strong>${m.title}</strong><br><span style="font-size:11px;color:var(--muted)">${m.subtitle || m.description || ""}</span></td>
+          <td><input type="number" min="0" value="${m.priceInr}" style="width:76px" onchange="patchMod('${m.id}', {priceInr:Number(this.value)})" /></td>
+          <td>
+            <select style="width:135px" onchange="patchMod('${m.id}', {accessMode:this.value})">
+              <option value="PAID_UTR" ${m.accessMode === "PAID_UTR" ? "selected" : ""}>Paid (UTR)</option>
+              <option value="DONATION" ${m.accessMode === "DONATION" ? "selected" : ""}>Donation Pop-up</option>
+              <option value="FREE" ${m.accessMode === "FREE" ? "selected" : ""}>Free</option>
+            </select>
+          </td>
+          <td><input type="checkbox" ${m.allowOneTimeCode ? "checked" : ""} style="width:auto" onchange="patchMod('${m.id}', {allowOneTimeCode:this.checked})" /></td>
+          <td>Set of ${m.filesPerDownload}<br><span style="font-size:11px;color:var(--muted)">${activePool} active PDFs</span></td>
           <td>${m._count?.orders || 0}</td>
-          <td><input type="checkbox" ${m.isActive ? "checked" : ""} style="width:auto" onchange="toggleModuleActive('${m.id}', this.checked)" /></td>
-          <td><button class="btn btn-sm btn-danger" onclick="deleteModule('${m.id}')">Delete</button></td>
+          <td><input type="checkbox" ${m.isActive ? "checked" : ""} style="width:auto" onchange="patchMod('${m.id}', {isActive:this.checked})" /></td>
+          <td><button class="btn btn-sm btn-danger" onclick="deleteMod('${m.id}')">Delete</button></td>
         `;
         body.appendChild(tr);
       }
-
-      if (prevMod && cachedModules.some((m) => m.id === prevMod)) uMod.value = prevMod;
+      if (prevU && cachedModules.some((m) => m.id === prevU)) uMod.value = prevU;
+      if (prevC && cachedModules.some((m) => m.id === prevC)) cMod.value = prevC;
       updateUploadSlots();
     }
 
     function updateUploadSlots() {
-      const modId = document.getElementById("uModule").value;
-      const mod = cachedModules.find((m) => m.id === modId);
+      const mod = cachedModules.find((m) => m.id === document.getElementById("uModule").value);
       const uSlot = document.getElementById("uSlot");
       uSlot.innerHTML = "";
       if (!mod) return;
@@ -506,27 +777,23 @@
     }
     document.getElementById("uModule").addEventListener("change", updateUploadSlots);
 
-    window.updateModulePrice = async (id, val) => {
+    window.patchMod = async (id, body) => {
       await api(`/api/admin/modules/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ priceInr: Number(val) })
+        body: JSON.stringify(body)
       });
       await loadAll();
     };
-
-    window.toggleModuleActive = async (id, isActive) => {
-      await api(`/api/admin/modules/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isActive })
-      });
-      await loadAll();
-    };
-
-    window.deleteModule = async (id) => {
-      if (!confirm("Delete this module and all its uploaded PDFs and orders?")) return;
+    window.deleteMod = async (id) => {
+      if (!confirm("Delete this module and all its PDFs and orders?")) return;
       await api(`/api/admin/modules/${id}`, { method: "DELETE" });
+      await loadAll();
+    };
+    window.syncSeedPdfs = async (id) => {
+      if (!confirm("Replace Slot 1 with the 5 built-in executed Lab-1 Session Examples PDFs?")) return;
+      const data = await api(`/api/admin/modules/${id}/sync-seed`, { method: "POST" });
+      alert(`Synced ${data.count} executed Lab-1 PDFs.`);
       await loadAll();
     };
 
@@ -537,30 +804,37 @@
         const card = document.createElement("div");
         card.className = "card";
         const labels = Array.isArray(m.slotLabels) ? m.slotLabels : [];
+        const syncBtn = m.slug === "lab-1-session-examples"
+          ? `<button class="btn btn-sm" onclick="syncSeedPdfs('${m.id}')">Re-Sync 5 Built-in Executed PDFs</button>`
+          : "";
+
         let rows = "";
         for (const t of m.templates) {
           const kb = Math.round(t.fileSize / 1024);
           rows += `
             <tr>
-              <td>Slot ${t.slotIndex} (${labels[t.slotIndex - 1] || "PDF"})</td>
-              <td><strong>${t.label}</strong><br><span style="font-size:11.5px;color:var(--muted)">${t.originalFilename} (${kb} KB)</span></td>
-              <td><input type="checkbox" ${t.stampEnabled ? "checked" : ""} style="width:auto" onchange="updateTpl('${t.id}', {stampEnabled:this.checked})" /></td>
-              <td><input type="checkbox" ${t.isActive ? "checked" : ""} style="width:auto" onchange="updateTpl('${t.id}', {isActive:this.checked})" /></td>
-              <td>
-                <a class="btn btn-sm" target="_blank" href="/api/admin/templates/${t.id}/preview">Preview Stamp</a>
+              <td>Slot ${t.slotIndex}<br><span style="font-size:11px;color:var(--muted)">${labels[t.slotIndex - 1] || ""}</span></td>
+              <td><strong>${t.label}</strong><br><span style="font-size:11px;color:var(--muted)">${t.originalFilename} (${kb} KB)</span></td>
+              <td>${t.assignedCount}x</td>
+              <td><input type="checkbox" ${t.stampEnabled ? "checked" : ""} style="width:auto" onchange="patchTpl('${t.id}', {stampEnabled:this.checked})" /></td>
+              <td><input type="checkbox" ${t.isActive ? "checked" : ""} style="width:auto" onchange="patchTpl('${t.id}', {isActive:this.checked})" /></td>
+              <td style="white-space:nowrap">
+                <button class="btn btn-sm btn-dark" onclick="openCalibrator('${t.id}')">Calibrate Stamp</button>
+                <a class="btn btn-sm" target="_blank" href="/api/admin/templates/${t.id}/preview">Open PDF</a>
                 <button class="btn btn-sm btn-danger" onclick="deleteTpl('${t.id}')">Remove</button>
               </td>
             </tr>
           `;
         }
         card.innerHTML = `
-          <h2>${m.title} — Random Pool (${m.templates.length} PDFs)</h2>
+          <div class="header" style="margin-bottom:10px">
+            <h2 style="margin:0">${m.title} — Pool (${m.templates.length} PDFs)</h2>
+            ${syncBtn}
+          </div>
           <div class="table-wrap">
             <table>
-              <thead>
-                <tr><th>Slot</th><th>Template</th><th>Stamp Header</th><th>Active</th><th>Actions</th></tr>
-              </thead>
-              <tbody>${rows || '<tr><td colspan="5" style="color:var(--muted)">No PDFs uploaded yet for this module.</td></tr>'}</tbody>
+              <thead><tr><th>Slot</th><th>PDF Variant</th><th>Assigned</th><th>Stamp</th><th>Active</th><th>Actions</th></tr></thead>
+              <tbody>${rows || '<tr><td colspan="6" style="color:var(--muted)">No PDFs uploaded yet. Use the uploader above to populate Slot 1' + (m.filesPerDownload > 1 ? ' and Slot 2.' : '.') + '</td></tr>'}</tbody>
             </table>
           </div>
         `;
@@ -568,7 +842,7 @@
       }
     }
 
-    window.updateTpl = async (id, body) => {
+    window.patchTpl = async (id, body) => {
       await api(`/api/admin/templates/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -576,26 +850,149 @@
       });
       await loadAll();
     };
-
     window.deleteTpl = async (id) => {
       if (!confirm("Remove this PDF from the random pool?")) return;
       await api(`/api/admin/templates/${id}`, { method: "DELETE" });
       await loadAll();
     };
 
+    // Stamp Calibrator
+    function getCalValues() {
+      return {
+        x: Number(document.getElementById("calX").value),
+        topOffset: Number(document.getElementById("calTop").value),
+        lineGap: Number(document.getElementById("calGap").value),
+        fontSize: Number(document.getElementById("calSize").value),
+        wipeX: Number(document.getElementById("calWipeX").value),
+        wipeYOffset: Number(document.getElementById("calWipeYOff").value),
+        wipeWidth: Number(document.getElementById("calWipeW").value),
+        wipeHeight: Number(document.getElementById("calWipeH").value),
+        extraMaskPage: Number(document.getElementById("calExPage").value),
+        extraMaskX: Number(document.getElementById("calExX").value),
+        extraMaskY: Number(document.getElementById("calExY").value),
+        extraMaskW: Number(document.getElementById("calExW").value),
+        extraMaskH: Number(document.getElementById("calExH").value),
+        extraMaskText: document.getElementById("calExText").value.trim()
+      };
+    }
+
+    function refreshCalPreview() {
+      if (!calibratingTplId) return;
+      const vals = getCalValues();
+      const qs = new URLSearchParams(Object.entries(vals).map(([k, v]) => [k, String(v)]));
+      qs.set("_t", String(Date.now()));
+      document.getElementById("calIframe").src = `/api/admin/templates/${calibratingTplId}/preview?${qs.toString()}`;
+    }
+
+    window.openCalibrator = (tplId) => {
+      let found = null;
+      for (const m of cachedModules) {
+        const hit = m.templates.find((t) => t.id === tplId);
+        if (hit) { found = hit; break; }
+      }
+      if (!found) return;
+      calibratingTplId = tplId;
+      const cfg = { ...defaultStampCfg, ...(found.stampConfig || {}) };
+      document.getElementById("calTitle").textContent = `Calibrate Stamp — ${found.label}`;
+      document.getElementById("calX").value = cfg.x ?? 31;
+      document.getElementById("calTop").value = cfg.topOffset ?? 47.88;
+      document.getElementById("calGap").value = cfg.lineGap ?? 23;
+      document.getElementById("calSize").value = cfg.fontSize ?? 11;
+      document.getElementById("calWipeX").value = cfg.wipeX ?? 26;
+      document.getElementById("calWipeYOff").value = cfg.wipeYOffset ?? 12;
+      document.getElementById("calWipeW").value = cfg.wipeWidth ?? 556;
+      document.getElementById("calWipeH").value = cfg.wipeHeight ?? 144;
+      document.getElementById("calExPage").value = cfg.extraMaskPage ?? 0;
+      document.getElementById("calExX").value = cfg.extraMaskX ?? 0;
+      document.getElementById("calExY").value = cfg.extraMaskY ?? 0;
+      document.getElementById("calExW").value = cfg.extraMaskW ?? 0;
+      document.getElementById("calExH").value = cfg.extraMaskH ?? 0;
+      document.getElementById("calExText").value = cfg.extraMaskText ?? "";
+      document.getElementById("calModal").classList.add("open");
+      refreshCalPreview();
+    };
+
+    document.getElementById("calPreviewBtn").addEventListener("click", refreshCalPreview);
+    document.getElementById("calCloseBtn").addEventListener("click", () => {
+      document.getElementById("calModal").classList.remove("open");
+      document.getElementById("calIframe").src = "about:blank";
+    });
+    document.getElementById("calSaveBtn").addEventListener("click", async () => {
+      if (!calibratingTplId) return;
+      await api(`/api/admin/templates/${calibratingTplId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stampConfig: getCalValues() })
+      });
+      alert("Stamp configuration saved.");
+      await loadAll();
+    });
+
+    // Access Codes
+    function renderCodes() {
+      const body = document.getElementById("codesTableBody");
+      body.innerHTML = "";
+      for (const c of cachedCodes) {
+        const exhausted = c.usedCount >= c.maxUses;
+        const pillCls = !c.isActive ? "FLAGGED" : exhausted ? "EXHAUSTED" : "AVAIL";
+        const pillTxt = !c.isActive ? "DISABLED" : exhausted ? "USED" : "AVAILABLE";
+        const reds = (c.redemptions || []).map((r) => `${r.usn} (${r.studentName})`).join(", ") || "-";
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td style="font-family:monospace;font-weight:700">${c.code}</td>
+          <td>${c.module ? c.module.title : "All Modules"}</td>
+          <td>${c.usedCount} / ${c.maxUses}</td>
+          <td><span class="pill ${pillCls}">${pillTxt}</span></td>
+          <td>${c.note || ""}</td>
+          <td style="font-size:12px">${reds}</td>
+          <td style="white-space:nowrap">
+            <button class="btn btn-sm" onclick="copyText('${c.code}')">Copy</button>
+            <button class="btn btn-sm" onclick="toggleCode('${c.id}', ${!c.isActive})">${c.isActive ? "Disable" : "Enable"}</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteCode('${c.id}')">Delete</button>
+          </td>
+        `;
+        body.appendChild(tr);
+      }
+      if (!cachedCodes.length) {
+        body.innerHTML = '<tr><td colspan="7" style="color:var(--muted)">No access codes created yet.</td></tr>';
+      }
+    }
+
+    window.copyText = async (txt) => {
+      try { await navigator.clipboard.writeText(txt); } catch { alert(txt); }
+    };
+    window.toggleCode = async (id, isActive) => {
+      await api(`/api/admin/codes/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive })
+      });
+      await loadAll();
+    };
+    window.deleteCode = async (id) => {
+      if (!confirm("Delete this access code?")) return;
+      await api(`/api/admin/codes/${id}`, { method: "DELETE" });
+      await loadAll();
+    };
+
     function renderSettings(s) {
+      document.getElementById("sTitle").value = s.portal_title || "";
+      document.getElementById("sSub").value = s.portal_subtitle || "";
       document.getElementById("sUpiId").value = s.upi_id || "";
       document.getElementById("sUpiName").value = s.upi_name || "";
       document.getElementById("sBranch").value = s.default_branch || "";
       document.getElementById("sDate").value = s.default_date || "";
       document.getElementById("sTime").value = s.default_time || "";
-      const preview = document.getElementById("qrPreviewWrap");
-      preview.innerHTML = s.qr_image_data_url
-        ? `<img src="${s.qr_image_data_url}" style="width:180px;height:180px;object-fit:contain;border:1px solid var(--border);border-radius:10px" />`
-        : '<span style="font-size:12.5px;color:var(--muted)">No QR image uploaded yet.</span>';
+      document.getElementById("sDonTitle").value = s.donation_title || "";
+      document.getElementById("sDonMsg").value = s.donation_message || "";
+      document.getElementById("qrPreviewWrap").innerHTML = s.qr_image_data_url
+        ? `<img src="${s.qr_image_data_url}" style="width:180px;height:180px;object-fit:contain;border:1px solid var(--border);border-radius:12px;padding:6px;background:#fff" />`
+        : '<span style="font-size:12.5px;color:var(--muted)">No UPI QR uploaded yet.</span>';
     }
 
+    // Event bindings
     document.getElementById("filterClass").addEventListener("change", renderOrdersTable);
+    document.getElementById("filterMethod").addEventListener("change", renderOrdersTable);
     document.getElementById("searchOrders").addEventListener("input", renderOrdersTable);
 
     document.getElementById("createModuleForm").addEventListener("submit", async (e) => {
@@ -606,8 +1003,11 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: document.getElementById("mTitle").value.trim(),
+          subtitle: document.getElementById("mSubtitle").value.trim(),
           description: document.getElementById("mDesc").value.trim(),
+          noticeText: document.getElementById("mNotice").value.trim(),
           priceInr: Number(document.getElementById("mPrice").value),
+          accessMode: document.getElementById("mAccessMode").value,
           filesPerDownload: Number(document.getElementById("mFiles").value),
           slotLabels
         })
@@ -625,6 +1025,7 @@
       fd.append("slotIndex", document.getElementById("uSlot").value);
       fd.append("label", document.getElementById("uLabel").value.trim());
       fd.append("stampEnabled", String(document.getElementById("uStamp").checked));
+      fd.append("replaceSlot", String(document.getElementById("uReplace").checked));
       for (const f of files) fd.append("pdfs", f);
 
       const msg = document.getElementById("uploadMsg");
@@ -634,10 +1035,11 @@
       try {
         const data = await api(`/api/admin/modules/${modId}/templates`, { method: "POST", body: fd });
         if (!data.ok) throw new Error(data.error);
-        msg.textContent = `Uploaded ${data.templates.length} PDF(s) into random pool.`;
+        msg.textContent = `Uploaded ${data.templates.length} PDF(s) successfully.`;
         msg.style.color = "var(--success)";
         document.getElementById("uFiles").value = "";
         document.getElementById("uLabel").value = "";
+        document.getElementById("uReplace").checked = false;
         await loadAll();
       } catch (err) {
         msg.textContent = err.message || "Upload failed.";
@@ -647,17 +1049,41 @@
       }
     });
 
+    document.getElementById("createCodeForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const res = await api("/api/admin/codes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code: document.getElementById("cCustom").value.trim(),
+          prefix: document.getElementById("cPrefix").value.trim(),
+          count: Number(document.getElementById("cCount").value),
+          maxUses: Number(document.getElementById("cMaxUses").value),
+          moduleId: document.getElementById("cModule").value || null,
+          note: document.getElementById("cNote").value.trim()
+        })
+      });
+      if (!res.ok) alert(res.error || "Failed to generate code(s).");
+      document.getElementById("cCustom").value = "";
+      document.getElementById("cNote").value = "";
+      await loadAll();
+    });
+
     document.getElementById("settingsForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       await api("/api/admin/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          portal_title: document.getElementById("sTitle").value,
+          portal_subtitle: document.getElementById("sSub").value,
           upi_id: document.getElementById("sUpiId").value,
           upi_name: document.getElementById("sUpiName").value,
           default_branch: document.getElementById("sBranch").value,
           default_date: document.getElementById("sDate").value,
-          default_time: document.getElementById("sTime").value
+          default_time: document.getElementById("sTime").value,
+          donation_title: document.getElementById("sDonTitle").value,
+          donation_message: document.getElementById("sDonMsg").value
         })
       });
       alert("Settings saved.");
@@ -670,6 +1096,10 @@
       const fd = new FormData();
       fd.append("qr", f);
       await api("/api/admin/settings/qr", { method: "POST", body: fd });
+      await loadAll();
+    });
+    document.getElementById("qrRemoveBtn").addEventListener("click", async () => {
+      await api("/api/admin/settings/qr", { method: "DELETE" });
       await loadAll();
     });
 
