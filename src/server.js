@@ -194,7 +194,7 @@ app.get("/api/public/config", async (_req, res) => {
         portalSubtitle: settings.portal_subtitle || "",
         upiId: settings.upi_id || "",
         upiName: settings.upi_name || "SP",
-        qrImageDataUrl: settings.qr_image_data_url || "",
+        qrImageDataUrl: settings.qr_image_data_url || "/assets/upi-qr.png",
         defaultBranch: settings.default_branch || "CSE-General",
         defaultDate: settings.default_date || "25th November 2026",
         defaultTime: settings.default_time || "9:00 AM-11:00 AM",

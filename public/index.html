@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/png" href="/assets/logo.png" />
   <title>MATLAB Lab Portal</title>
   <style>
     :root {
@@ -397,6 +398,26 @@
     .modal-box h3 { margin: 0 0 10px; font-size: 19px; }
     .modal-box p { margin: 0 0 18px; font-size: 13.5px; line-height: 1.52; color: var(--muted); }
     .hidden { display: none !important; }
+  
+    .brand-logo-wrap { height:44px; padding:5px 11px; border-radius:12px; background:rgba(255,255,255,0.94); border:1px solid rgba(200,160,46,0.52); box-shadow:0 6px 18px rgba(36,41,51,0.1); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .brand-logo { height:32px; width:auto; display:block; object-fit:contain; mix-blend-mode:multiply; }
+    .topbar-actions { display:flex; align-items:center; gap:8px; flex-shrink:0; }
+    .qr-top-btn { font-size:12px; font-weight:700; color:#fff; padding:8px 12px; border-radius:9px; border:none; background:linear-gradient(135deg,#d7b13f,#a67f17); cursor:pointer; white-space:nowrap; }
+    .qr-direct-btn { width:100%; padding:11px 14px; margin-bottom:12px; border-radius:11px; border:1.5px solid rgba(200,160,46,0.65); background:linear-gradient(135deg,#242933,#171b22); color:#f5db84; font-size:13.5px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; }
+    #qrWrap { display:none !important; }
+    .qr-modal-bg { position:fixed; inset:0; background:rgba(18,22,29,0.66); backdrop-filter:blur(7px); -webkit-backdrop-filter:blur(7px); display:none; align-items:center; justify-content:center; padding:16px; z-index:99999; }
+    .qr-modal-bg.open { display:flex; }
+    .qr-modal-card { width:100%; max-width:380px; background:#fff; border:1px solid rgba(200,160,46,0.45); border-radius:22px; padding:24px; text-align:center; box-shadow:0 24px 60px rgba(0,0,0,0.28); color:#242933; }
+    .qr-modal-card h3 { margin:0 0 6px; font-size:19px; }
+    .qr-modal-card p { margin:0 0 14px; font-size:13px; color:#57606f; }
+    .qr-frame-dark { display:inline-block; padding:10px; border-radius:16px; background:#09090b; border:1.5px solid rgba(200,160,46,0.55); margin-bottom:14px; }
+    .qr-frame-dark img { width:244px; height:244px; object-fit:contain; display:block; border-radius:8px; }
+    .qr-modal-actions { display:flex; gap:8px; margin-bottom:10px; }
+    .qr-modal-actions button, .qr-modal-actions a { flex:1; padding:10px; border-radius:10px; border:1px solid rgba(36,41,51,0.14); background:#f8f9fb; color:#242933; font-size:13px; font-weight:600; text-decoration:none; cursor:pointer; }
+    .qr-save-btn { display:block; width:100%; padding:12px; border-radius:11px; background:linear-gradient(135deg,#d7b13f,#a67f17); color:#fff; font-size:14px; font-weight:700; text-decoration:none; margin-bottom:8px; }
+    .qr-close-btn { width:100%; padding:10px; border-radius:10px; border:1px solid rgba(36,41,51,0.14); background:transparent; color:#57606f; font-size:13px; font-weight:600; cursor:pointer; }
+    .portal-footer-logo { text-align:center; margin-top:22px; display:flex; flex-direction:column; align-items:center; gap:5px; font-size:11.5px; color:#647082; }
+    .portal-footer-logo img { height:26px; width:auto; opacity:0.78; mix-blend-mode:multiply; }
   </style>
 </head>
 <body>
@@ -408,17 +429,13 @@
 
     <div class="topbar">
       <div class="brand">
-        <div class="brand-icon" aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-            <path d="M7.5 16.5C5.015 16.5 3 14.485 3 12C3 9.515 5.015 7.5 7.5 7.5C10.5 7.5 13.5 16.5 16.5 16.5C18.985 16.5 21 14.485 21 12C21 9.515 18.985 7.5 16.5 7.5C13.5 7.5 10.5 16.5 7.5 16.5Z" stroke="#f3d778" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </div>
+        <div class="brand-logo-wrap"><img src="/assets/logo.png" alt="SP Logo" class="brand-logo" /></div>
         <div>
           <div id="portalTitle" class="brand-title">MATLAB Lab Portal</div>
           <div id="portalSubtitle" class="brand-sub">Personalized MATLAB Live Script PDFs</div>
         </div>
       </div>
-      <a href="/admin" class="admin-btn">Admin</a>
+      <div class="topbar-actions"><button id="topbarQrBtn" type="button" class="qr-top-btn">Show QR Image</button><a href="/admin" class="admin-btn">Admin</a></div>
     </div>
 
     <div class="card">
@@ -474,6 +491,7 @@
               <span style="font-size:13px;font-weight:700;color:var(--muted)">Module Download Fee</span>
               <span id="payAmount" class="pay-amt">₹20</span>
             </div>
+            <button id="showQrDirectBtn" type="button" class="qr-direct-btn">Show QR Image</button>
             <div id="qrWrap" class="qr-box hidden">
               <img id="qrImg" alt="UPI QR Code" />
             </div>
@@ -932,6 +950,56 @@
     }
 
     init();
+  </script>
+
+  <div class="portal-footer-logo"><img src="/assets/logo.png" alt="SP" /><span>SP Lab Portal</span></div>
+  <div id="qrDirectModal" class="qr-modal-bg" role="dialog" aria-modal="true">
+    <div class="qr-modal-card">
+      <h3>Scan UPI QR Code</h3>
+      <p id="qrModalSub">Scan directly with PhonePe, GPay, or Paytm</p>
+      <div class="qr-frame-dark"><img id="directQrImg" src="/assets/upi-qr.png" alt="UPI QR Code" /></div>
+      <div class="qr-modal-actions">
+        <button id="directCopyUpiBtn" type="button">Copy UPI ID</button>
+        <a id="directOpenUpiLink" href="#">Open UPI App</a>
+      </div>
+      <a id="saveQrBtn" href="/assets/upi-qr.png" download="upi-qr.png" class="qr-save-btn">Save QR Image</a>
+      <button id="closeQrModalBtn" type="button" class="qr-close-btn">Close</button>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const modal = document.getElementById("qrDirectModal");
+      const img = document.getElementById("directQrImg");
+      const saveBtn = document.getElementById("saveQrBtn");
+      const copyBtn = document.getElementById("directCopyUpiBtn");
+      const upiLink = document.getElementById("directOpenUpiLink");
+      const sub = document.getElementById("qrModalSub");
+      function openQrModal() {
+        const qrSrc = (typeof portalConfig !== "undefined" && portalConfig && portalConfig.settings && portalConfig.settings.qrImageDataUrl) || "/assets/upi-qr.png";
+        img.src = qrSrc;
+        saveBtn.href = qrSrc;
+        const upiId = (typeof portalConfig !== "undefined" && portalConfig && portalConfig.settings && portalConfig.settings.upiId) || "";
+        const upiName = (typeof portalConfig !== "undefined" && portalConfig && portalConfig.settings && portalConfig.settings.upiName) || "SP";
+        const amt = (typeof selectedModule !== "undefined" && selectedModule && selectedModule.priceInr) || 0;
+        const title = (typeof selectedModule !== "undefined" && selectedModule && selectedModule.title) || "";
+        upiLink.href = amt > 0
+          ? "upi://pay?pa=" + encodeURIComponent(upiId) + "&pn=" + encodeURIComponent(upiName) + "&am=" + amt + "&cu=INR"
+          : "upi://pay?pa=" + encodeURIComponent(upiId) + "&pn=" + encodeURIComponent(upiName) + "&cu=INR";
+        sub.textContent = amt > 0 ? "Pay ₹" + amt + (title ? " for " + title : "") + " via any UPI app" : "Scan directly with PhonePe, GPay, or Paytm";
+        modal.classList.add("open");
+      }
+      document.getElementById("topbarQrBtn")?.addEventListener("click", openQrModal);
+      document.getElementById("showQrDirectBtn")?.addEventListener("click", openQrModal);
+      document.getElementById("closeQrModalBtn")?.addEventListener("click", () => modal.classList.remove("open"));
+      modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.remove("open"); });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") modal.classList.remove("open"); });
+      copyBtn?.addEventListener("click", async () => {
+        const upiId = (typeof portalConfig !== "undefined" && portalConfig && portalConfig.settings && portalConfig.settings.upiId) || "";
+        if (!upiId) return alert("Set your UPI ID in /admin settings.");
+        try { await navigator.clipboard.writeText(upiId); copyBtn.textContent = "Copied!"; setTimeout(() => (copyBtn.textContent = "Copy UPI ID"), 2000); }
+        catch { alert("UPI ID: " + upiId); }
+      });
+    })();
   </script>
 </body>
 </html>
