@@ -497,8 +497,7 @@
             </div>
             <div class="upi-row">
               <button id="copyUpiBtn" type="button" class="btn-soft">Copy UPI ID</button>
-              <a id="openUpiLink" href="#" class="btn-soft">Open UPI App</a>
-            </div>
+              </div>
             <div>
               <label for="utrNumber">12-Digit UPI UTR / Reference Number</label>
               <input id="utrNumber" inputmode="numeric" maxlength="12" placeholder="Enter 12-digit numeric UTR" />
@@ -557,8 +556,7 @@
         </div>
         <div class="upi-row">
           <button id="modalCopyUpiBtn" type="button" class="btn-soft">Copy UPI ID</button>
-          <a id="modalOpenUpiLink" href="#" class="btn-soft">Open UPI App</a>
-        </div>
+          </div>
         <button id="confirmDonatedBtn" type="button" class="btn-gold">I've Donated — Download Now</button>
         <button id="backDonateBtn" type="button" class="btn-ghost">Back</button>
       </div>
@@ -694,8 +692,8 @@
       }
 
       const upiUrl = buildUpiUrl(selectedModule.priceInr);
-      openUpiLink.href = upiUrl;
-      modalOpenUpiLink.href = buildUpiUrl(selectedModule.priceInr);
+      if (openUpiLink) openUpiLink.href = upiUrl;
+      if (modalOpenUpiLink) modalOpenUpiLink.href = buildUpiUrl(selectedModule.priceInr);
 
       if (selectedModule.accessMode === "PAID_UTR" && selectedModule.priceInr > 0) {
         paidAuthBox.classList.remove("hidden");
@@ -963,8 +961,7 @@
       <div class="qr-frame-dark"><img id="directQrImg" src="/assets/upi-qr.png" alt="UPI QR Code" /></div>
       <div class="qr-modal-actions">
         <button id="directCopyUpiBtn" type="button">Copy UPI ID</button>
-        <a id="directOpenUpiLink" href="#">Open UPI App</a>
-      </div>
+        </div>
       <a id="saveQrBtn" href="/assets/upi-qr.png" download="upi-qr.png" class="qr-save-btn">Save QR Image</a>
       <button id="closeQrModalBtn" type="button" class="qr-close-btn">Close</button>
     </div>
@@ -985,7 +982,7 @@
         const upiName = (typeof portalConfig !== "undefined" && portalConfig && portalConfig.settings && portalConfig.settings.upiName) || "SP";
         const amt = (typeof selectedModule !== "undefined" && selectedModule && selectedModule.priceInr) || 0;
         const title = (typeof selectedModule !== "undefined" && selectedModule && selectedModule.title) || "";
-        upiLink.href = amt > 0
+        if (upiLink) upiLink.href = amt > 0
           ? "upi://pay?pa=" + encodeURIComponent(upiId) + "&pn=" + encodeURIComponent(upiName) + "&am=" + amt + "&cu=INR"
           : "upi://pay?pa=" + encodeURIComponent(upiId) + "&pn=" + encodeURIComponent(upiName) + "&cu=INR";
         sub.textContent = amt > 0 ? "Pay ₹" + amt + (title ? " for " + title : "") + " via any UPI app" : "Scan directly with PhonePe, GPay, or Paytm";
@@ -1060,248 +1057,6 @@
       };
     })();
   </script>
-
-  <!-- UPI_APP_PICKER_START -->
-  <style>
-    .upi-picker-bg {
-      position: fixed;
-      inset: 0;
-      background: rgba(18, 22, 29, 0.66);
-      backdrop-filter: blur(7px);
-      -webkit-backdrop-filter: blur(7px);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 100000;
-    }
-    .upi-picker-bg.open { display: flex; }
-    .upi-picker-card {
-      width: 100%;
-      max-width: 390px;
-      background: #ffffff;
-      border: 1px solid rgba(200, 160, 46, 0.45);
-      border-radius: 22px;
-      padding: 22px;
-      text-align: center;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
-      color: #242933;
-    }
-    .upi-picker-card h3 { margin: 0 0 4px; font-size: 18px; font-weight: 800; }
-    .upi-picker-sub { margin: 0 0 14px; font-size: 12.5px; color: #57606f; }
-    .upi-app-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 9px;
-      margin-bottom: 10px;
-    }
-    .upi-app-btn {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      padding: 11px 12px;
-      border-radius: 12px;
-      border: 1px solid rgba(36, 41, 51, 0.13);
-      background: #f8f9fb;
-      color: #242933;
-      font-size: 13.5px;
-      font-weight: 700;
-      cursor: pointer;
-      text-align: left;
-      transition: transform 0.12s ease, border-color 0.12s ease;
-    }
-    .upi-app-btn:hover { transform: translateY(-1px); border-color: #c8a02e; background: #ffffff; }
-    .upi-app-btn.full { grid-column: 1 / -1; justify-content: center; background: #242933; color: #f5db84; border-color: #242933; }
-    .upi-dot {
-      width: 28px;
-      height: 28px;
-      border-radius: 8px;
-      display: grid;
-      place-items: center;
-      font-size: 12px;
-      font-weight: 800;
-      color: #ffffff;
-      flex-shrink: 0;
-    }
-    .upi-picker-hint {
-      margin: 8px 0 12px;
-      padding: 8px 10px;
-      border-radius: 9px;
-      background: rgba(200, 160, 46, 0.11);
-      border: 1px solid rgba(200, 160, 46, 0.35);
-      font-size: 11.5px;
-      color: #5c4508;
-      line-height: 1.4;
-    }
-    .upi-picker-foot { display: flex; gap: 8px; }
-    .upi-picker-foot button {
-      flex: 1;
-      padding: 10px;
-      border-radius: 10px;
-      border: 1px solid rgba(36, 41, 51, 0.14);
-      background: #ffffff;
-      color: #242933;
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-  </style>
-
-  <div id="upiPickerModal" class="upi-picker-bg" role="dialog" aria-modal="true" aria-label="Choose UPI App">
-    <div class="upi-picker-card">
-      <h3>Choose UPI App</h3>
-      <p id="upiPickerSub" class="upi-picker-sub">Select your UPI app to pay</p>
-      <div id="upiAppGrid" class="upi-app-grid"></div>
-      <div id="upiPickerHint" class="upi-picker-hint">
-        Your UPI ID is auto-copied when you pick an app. If GPay/PhonePe blocks direct links for personal UPI IDs, tap <strong>Show QR</strong> or paste the UPI ID directly.
-      </div>
-      <div class="upi-picker-foot">
-        <button id="upiPickerCopyBtn" type="button">Copy UPI ID</button>
-        <button id="upiPickerQrBtn" type="button">Show QR</button>
-        <button id="upiPickerCloseBtn" type="button">Close</button>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    (function () {
-      const modal = document.getElementById("upiPickerModal");
-      const grid = document.getElementById("upiAppGrid");
-      const sub = document.getElementById("upiPickerSub");
-      const hint = document.getElementById("upiPickerHint");
-      const copyBtn = document.getElementById("upiPickerCopyBtn");
-      const qrBtn = document.getElementById("upiPickerQrBtn");
-      const closeBtn = document.getElementById("upiPickerCloseBtn");
-      const isAndroid = /Android/i.test(navigator.userAgent);
-      const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
-      const isMobile = isAndroid || isIOS;
-
-      let currentCtx = { pa: "", pn: "SP", am: 0, tn: "Lab Portal" };
-
-      function extractPaymentContext(anchorEl) {
-        let pa = "";
-        let pn = "SP";
-        let am = 0;
-        let tn = "Lab Portal";
-        if (anchorEl && anchorEl.getAttribute("href")) {
-          try {
-            const rawHref = anchorEl.getAttribute("href");
-            const qIdx = rawHref.indexOf("?");
-            if (qIdx !== -1) {
-              const sp = new URLSearchParams(rawHref.slice(qIdx + 1));
-              if (sp.get("pa")) pa = sp.get("pa");
-              if (sp.get("pn")) pn = sp.get("pn");
-              if (sp.get("am")) am = Number(sp.get("am")) || 0;
-            }
-          } catch {}
-        }
-        if (!pa && typeof portalConfig !== "undefined" && portalConfig && portalConfig.settings) {
-          pa = portalConfig.settings.upiId || "";
-          pn = portalConfig.settings.upiName || pn;
-        }
-        if (!am && typeof selectedModule !== "undefined" && selectedModule && selectedModule.priceInr) {
-          am = Number(selectedModule.priceInr) || 0;
-        }
-        if (typeof selectedModule !== "undefined" && selectedModule && selectedModule.title) {
-          tn = selectedModule.title;
-        }
-        return { pa, pn, am, tn };
-      }
-
-      function buildQuery(ctx) {
-        const p = new URLSearchParams();
-        p.set("pa", ctx.pa);
-        p.set("pn", ctx.pn || "SP");
-        if (ctx.am > 0) p.set("am", String(ctx.am));
-        p.set("cu", "INR");
-        p.set("tn", ctx.tn || "Lab Portal");
-        return p.toString();
-      }
-
-      function getAppLinks(ctx) {
-        const qs = buildQuery(ctx);
-        const intentFor = (pkg, fallbackScheme) =>
-          isAndroid
-            ? "intent://pay?" + qs + "#Intent;scheme=upi;package=" + pkg + ";end"
-            : fallbackScheme;
-        return [
-          { id: "phonepe", name: "PhonePe", badge: "Pe", bg: "#5f259f", fg: "#ffffff", url: "phonepe://pay?" + qs },
-          { id: "gpay", name: "Google Pay", badge: "G", bg: "#1a73e8", fg: "#ffffff", url: isIOS ? ("tez://upi/pay?" + qs) : intentFor("com.google.android.apps.nbu.paisa.user", "tez://upi/pay?" + qs) },
-          { id: "paytm", name: "Paytm", badge: "Pm", bg: "#00baf2", fg: "#ffffff", url: "paytmmp://pay?" + qs },
-          { id: "fampay", name: "FamPay", badge: "Fm", bg: "#f5b400", fg: "#18181b", url: isAndroid ? intentFor("com.fampay.in", "upi://pay?" + qs) : "fampay://", copyHint: true },
-          { id: "bhim", name: "BHIM UPI", badge: "BH", bg: "#00796b", fg: "#ffffff", url: isIOS ? ("bhim://upi/pay?" + qs) : intentFor("in.org.npci.upiapp", "bhim://upi/pay?" + qs) },
-          { id: "cred", name: "CRED Pay", badge: "CR", bg: "#111827", fg: "#f5db84", url: isIOS ? ("credpay://upi/pay?" + qs) : intentFor("com.dreamplug.androidapp", "credpay://upi/pay?" + qs) },
-          { id: "other", name: "Other UPI App (System Chooser)", badge: "UPI", bg: "#c8a02e", fg: "#18181b", url: "upi://pay?" + qs, full: true }
-        ];
-      }
-
-      function openUpiPicker(anchorEl) {
-        currentCtx = extractPaymentContext(anchorEl);
-        if (!currentCtx.pa) {
-          alert("UPI ID is not configured yet. Ask admin to set it in /admin.");
-          return;
-        }
-        sub.textContent = (currentCtx.am > 0 ? "Pay Rs." + currentCtx.am + " to " : "Pay to ") + currentCtx.pa;
-        if (!isMobile) {
-          hint.innerHTML = "<strong>Desktop detected:</strong> UPI apps only open on phones. Tap <strong>Show QR</strong> below and scan with PhonePe, GPay, Paytm, or FamPay.";
-        } else {
-          hint.innerHTML = "Your UPI ID is auto-copied when you tap an app. If GPay/PhonePe blocks direct links for personal UPI IDs, tap <strong>Show QR</strong> or paste the copied UPI ID.";
-        }
-
-        grid.innerHTML = "";
-        for (const app of getAppLinks(currentCtx)) {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "upi-app-btn" + (app.full ? " full" : "");
-          btn.innerHTML = "<span class=\"upi-dot\" style=\"background:" + app.bg + ";color:" + app.fg + "\">" + app.badge + "</span><span>" + app.name + "</span>";
-          btn.addEventListener("click", async () => {
-            try { await navigator.clipboard.writeText(currentCtx.pa); } catch {}
-            hint.innerHTML = app.copyHint && isIOS
-              ? "<strong>Opening FamPay...</strong> UPI ID (<code>" + currentCtx.pa + "</code>) copied! Paste it in FamPay to pay Rs." + currentCtx.am + "."
-              : "<strong>Opening " + app.name + "...</strong> UPI ID (<code>" + currentCtx.pa + "</code>) copied as backup.";
-            window.location.href = app.url;
-          });
-          grid.appendChild(btn);
-        }
-        modal.classList.add("open");
-      }
-
-      document.addEventListener("click", (ev) => {
-        const a = ev.target && ev.target.closest ? ev.target.closest("#openUpiLink, #directOpenUpiLink, #modalOpenUpiLink") : null;
-        if (!a) return;
-        ev.preventDefault();
-        openUpiPicker(a);
-      });
-
-      closeBtn.addEventListener("click", () => modal.classList.remove("open"));
-      modal.addEventListener("click", (ev) => {
-        if (ev.target === modal) modal.classList.remove("open");
-      });
-      document.addEventListener("keydown", (ev) => {
-        if (ev.key === "Escape") modal.classList.remove("open");
-      });
-      copyBtn.addEventListener("click", async () => {
-        if (!currentCtx.pa) return;
-        try {
-          await navigator.clipboard.writeText(currentCtx.pa);
-          copyBtn.textContent = "Copied!";
-          setTimeout(() => (copyBtn.textContent = "Copy UPI ID"), 2000);
-        } catch {
-          alert("UPI ID: " + currentCtx.pa);
-        }
-      });
-      qrBtn.addEventListener("click", () => {
-        modal.classList.remove("open");
-        const qrTrigger = document.getElementById("showQrDirectBtn");
-        if (qrTrigger) qrTrigger.click();
-        else {
-          const qrModal = document.getElementById("qrDirectModal");
-          if (qrModal) qrModal.classList.add("open");
-        }
-      });
-    })();
-  </script>
-  <!-- UPI_APP_PICKER_END -->
 
   <!-- AUTO_DOWNLOAD_START -->
   <script>
@@ -1557,5 +1312,188 @@
     })();
   </script>
   <!-- SOURCE_M_DOWNLOAD_END -->
+
+  <!-- QR_FUNNEL_ONLY_START -->
+  <style>
+    #openUpiLink, #directOpenUpiLink, #modalOpenUpiLink,
+    #copyUpiBtn, #directCopyUpiBtn, #modalCopyUpiBtn {
+      display: none !important;
+    }
+    #qrWrap {
+      display: flex !important;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      margin: 10px 0 12px !important;
+      padding: 12px;
+      border-radius: 16px;
+      background: #09090b;
+      border: 1.5px solid rgba(200, 160, 46, 0.55);
+    }
+    #qrWrap img {
+      width: 210px !important;
+      height: 210px !important;
+      object-fit: contain;
+      border-radius: 10px;
+      display: block;
+      background: #ffffff;
+      padding: 6px;
+      cursor: pointer;
+    }
+    .qr-funnel-actions {
+      display: flex;
+      gap: 8px;
+      margin: 0 0 12px;
+      flex-wrap: wrap;
+    }
+    .qr-dl-primary {
+      flex: 1.4;
+      min-width: 170px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 11px 14px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #d7b13f, #a67f17);
+      color: #ffffff !important;
+      font-size: 13.5px;
+      font-weight: 700;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(166, 127, 23, 0.25);
+    }
+    .qr-dl-primary:hover { opacity: 0.94; }
+    .qr-enlarge-btn {
+      flex: 1;
+      min-width: 120px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 11px 12px;
+      border-radius: 11px;
+      background: #242933;
+      color: #f5db84;
+      border: 1px solid rgba(200, 160, 46, 0.55);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .qr-funnel-steps {
+      margin: 0 0 12px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: rgba(36, 41, 51, 0.05);
+      border: 1px solid rgba(36, 41, 51, 0.1);
+      font-size: 12px;
+      color: #3d4654;
+      line-height: 1.45;
+      text-align: left;
+    }
+    #showQrDirectBtn { display: none !important; }
+  </style>
+  <script>
+    (function () {
+      const QR_DL_URL = "/api/public/qr-download";
+
+      function setupQrFunnel() {
+        const qrImg = document.getElementById("qrImg");
+        const qrWrap = document.getElementById("qrWrap");
+        const directQrImg = document.getElementById("directQrImg");
+        const saveQrBtn = document.getElementById("saveQrBtn");
+        const qrDirectModal = document.getElementById("qrDirectModal");
+
+        if (qrImg && !qrImg.getAttribute("src")) {
+          qrImg.src = "/assets/upi-qr.png";
+        }
+        if (qrWrap) {
+          qrWrap.classList.remove("hidden");
+        }
+        if (saveQrBtn) {
+          saveQrBtn.href = QR_DL_URL;
+          saveQrBtn.setAttribute("download", "SP-UPI-QR.png");
+          saveQrBtn.textContent = "Download UPI QR";
+        }
+
+        document.querySelectorAll(".upi-actions, .upi-row, .qr-modal-actions").forEach((el) => {
+          el.style.display = "none";
+        });
+
+        if (qrWrap && qrWrap.parentElement && !document.getElementById("qrFunnelBar")) {
+          const bar = document.createElement("div");
+          bar.id = "qrFunnelBar";
+          bar.className = "qr-funnel-actions";
+
+          const dlBtn = document.createElement("a");
+          dlBtn.id = "directQrDownloadBtn";
+          dlBtn.href = QR_DL_URL;
+          dlBtn.setAttribute("download", "SP-UPI-QR.png");
+          dlBtn.className = "qr-dl-primary";
+          dlBtn.textContent = "Download UPI QR";
+          bar.appendChild(dlBtn);
+
+          const zoomBtn = document.createElement("button");
+          zoomBtn.type = "button";
+          zoomBtn.className = "qr-enlarge-btn";
+          zoomBtn.textContent = "Enlarge QR";
+          zoomBtn.addEventListener("click", () => {
+            const showTrigger = document.getElementById("showQrDirectBtn");
+            if (showTrigger) showTrigger.click();
+            else if (qrDirectModal) qrDirectModal.classList.add("open");
+            if (saveQrBtn) saveQrBtn.href = QR_DL_URL;
+          });
+          bar.appendChild(zoomBtn);
+
+          const steps = document.createElement("div");
+          steps.id = "qrFunnelSteps";
+          steps.className = "qr-funnel-steps";
+          steps.innerHTML =
+            "<strong>How to Pay (QR Only):</strong><br>" +
+            "1. Scan the QR above, or tap <strong>Download UPI QR</strong> (on iPhone/WhatsApp you can also long-press the QR to save).<br>" +
+            "2. Open GPay / PhonePe / Paytm / FamPay &rarr; <strong>Scan QR &rarr; Upload from Gallery</strong> and pay the exact fee.<br>" +
+            "3. Enter the <strong>12-digit UTR</strong> below to auto-verify &amp; unlock.";
+
+          qrWrap.insertAdjacentElement("afterend", steps);
+          qrWrap.insertAdjacentElement("afterend", bar);
+
+          if (qrImg) {
+            qrImg.addEventListener("click", () => zoomBtn.click());
+          }
+        }
+
+        const modalQrWrap = document.getElementById("modalQrWrap");
+        if (modalQrWrap && !document.getElementById("donateQrDownloadBtn")) {
+          const dBtn = document.createElement("a");
+          dBtn.id = "donateQrDownloadBtn";
+          dBtn.href = QR_DL_URL;
+          dBtn.setAttribute("download", "SP-UPI-QR.png");
+          dBtn.className = "qr-dl-primary";
+          dBtn.style.width = "100%";
+          dBtn.style.marginBottom = "10px";
+          dBtn.textContent = "Download UPI QR";
+          modalQrWrap.insertAdjacentElement("afterend", dBtn);
+        }
+
+        const origOpenModal = document.getElementById("showQrDirectBtn");
+        if (origOpenModal && saveQrBtn) {
+          origOpenModal.addEventListener("click", () => {
+            setTimeout(() => { saveQrBtn.href = QR_DL_URL; }, 10);
+          });
+        }
+        if (directQrImg && !directQrImg.getAttribute("src")) {
+          directQrImg.src = "/assets/upi-qr.png";
+        }
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", setupQrFunnel);
+      } else {
+        setupQrFunnel();
+      }
+      setTimeout(setupQrFunnel, 500);
+    })();
+  </script>
+  <!-- QR_FUNNEL_ONLY_END -->
 </body>
 </html>

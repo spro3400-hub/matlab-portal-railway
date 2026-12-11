@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -320,6 +321,42 @@ app.get("/admin", (_req, res) => {
 });
 
 // ---------- Public Portal API ----------
+app.get("/api/public/qr-download", async (_req, res) => {
+  try {
+    const settings = await getSettingsMap();
+    const raw = String(settings.qr_image_data_url || "").trim();
+    let buf = null;
+    let mime = "image/png";
+    let ext = "png";
+
+    const dataMatch = raw.match(/^data:(image\/(png|jpeg|jpg|webp));base64,([A-Za-z0-9+/=\s]+)$/i);
+    if (dataMatch) {
+      mime = dataMatch[1].toLowerCase() === "image/jpg" ? "image/jpeg" : dataMatch[1].toLowerCase();
+      ext = dataMatch[2].toLowerCase() === "jpeg" ? "jpg" : dataMatch[2].toLowerCase();
+      buf = Buffer.from(dataMatch[3].replace(/\s+/g, ""), "base64");
+    } else {
+      const rel = raw.startsWith("/") ? raw.slice(1) : "assets/upi-qr.png";
+      const candidate = path.resolve(PUBLIC_DIR, rel);
+      const fallback = path.resolve(PUBLIC_DIR, "assets", "upi-qr.png");
+      const target = (candidate.startsWith(PUBLIC_DIR) && fs.existsSync(candidate)) ? candidate : fallback;
+      if (!fs.existsSync(target)) {
+        return res.status(404).send("QR image not configured yet.");
+      }
+      buf = fs.readFileSync(target);
+      if (/\.jpe?g$/i.test(target)) { mime = "image/jpeg"; ext = "jpg"; }
+      else if (/\.webp$/i.test(target)) { mime = "image/webp"; ext = "webp"; }
+    }
+
+    res.setHeader("Content-Type", mime);
+    res.setHeader("Content-Disposition", "attachment; filename=\"SP-UPI-QR." + ext + "\"");
+    res.setHeader("Content-Length", String(buf.length));
+    res.setHeader("Cache-Control", "no-store");
+    res.send(buf);
+  } catch {
+    res.status(500).send("Could not download QR image.");
+  }
+});
+
 app.get("/api/public/config", async (_req, res) => {
   try {
     const [settings, modules] = await Promise.all([
