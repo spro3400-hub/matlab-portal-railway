@@ -157,6 +157,92 @@ async function recordStudentIp(req, info, eventType = "UNLOCK_ATTEMPT") {
   } catch {}
 }
 
+function getIstParts(offsetDays = 0) {
+  const d = new Date(Date.now() + offsetDays * 86400000);
+  const fmt = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  });
+  const parts = {};
+  for (const p of fmt.formatToParts(d)) parts[p.type] = p.value;
+  return {
+    day: Number(parts.day),
+    month: parts.month,
+    year: Number(parts.year),
+    hour: Number(parts.hour) % 24,
+    minute: Number(parts.minute)
+  };
+}
+
+function ordinalDay(n) {
+  const v = n % 100;
+  if (v >= 11 && v <= 13) return n + "th";
+  const last = n % 10;
+  if (last === 1) return n + "st";
+  if (last === 2) return n + "nd";
+  if (last === 3) return n + "rd";
+  return n + "th";
+}
+
+function getAutoIstDate(offsetDays = 0) {
+  const p = getIstParts(offsetDays);
+  return ordinalDay(p.day) + " " + p.month + " " + p.year;
+}
+
+function getAutoIstLabSlot() {
+  const { hour } = getIstParts(0);
+  if (hour < 11) return "9:00 AM-11:00 AM";
+  if (hour < 12) return "11:00 AM-1:00 PM";
+  if (hour < 15) return "1:00 PM-3:00 PM";
+  if (hour < 18) return "3:00 PM-5:00 PM";
+  return "9:00 AM-11:00 AM";
+}
+
+function resolvePortalDate(raw) {
+  const v = String(raw || "").trim();
+  if (!v || /^auto$/i.test(v)) return getAutoIstDate(0);
+  return v;
+}
+
+function resolvePortalTime(raw) {
+  const v = String(raw || "").trim();
+  if (!v || /^auto$/i.test(v)) return getAutoIstLabSlot();
+  return v;
+}
+
+async function migrateStaleSeedDateTime() {
+  try {
+    const flag = await prisma.appSetting.findUnique({ where: { key: "auto_datetime_migrated" } });
+    if (flag && flag.value === "true") return;
+    const curDate = await prisma.appSetting.findUnique({ where: { key: "default_date" } });
+    if (!curDate || curDate.value === "25th November 2026" || !curDate.value.trim()) {
+      await prisma.appSetting.upsert({
+        where: { key: "default_date" },
+        update: { value: "AUTO" },
+        create: { key: "default_date", value: "AUTO" }
+      });
+    }
+    const curTime = await prisma.appSetting.findUnique({ where: { key: "default_time" } });
+    if (!curTime || curTime.value === "9:00 AM-11:00 AM" || !curTime.value.trim()) {
+      await prisma.appSetting.upsert({
+        where: { key: "default_time" },
+        update: { value: "AUTO" },
+        create: { key: "default_time", value: "AUTO" }
+      });
+    }
+    await prisma.appSetting.upsert({
+      where: { key: "auto_datetime_migrated" },
+      update: { value: "true" },
+      create: { key: "auto_datetime_migrated", value: "true" }
+    });
+  } catch {}
+}
+
 async function getSettingsMap() {
   const rows = await prisma.appSetting.findMany();
   const map = {};
@@ -266,8 +352,8 @@ app.get("/api/public/config", async (_req, res) => {
         upiName: settings.upi_name || "SP",
         qrImageDataUrl: settings.qr_image_data_url || "/assets/upi-qr.png",
         defaultBranch: settings.default_branch || "CSE-General",
-        defaultDate: settings.default_date || "25th November 2026",
-        defaultTime: settings.default_time || "9:00 AM-11:00 AM",
+        defaultDate: resolvePortalDate(settings.default_date),
+        defaultTime: resolvePortalTime(settings.default_time),
         donationTitle: settings.donation_title || "Support Future Versions",
         donationMessage:
           settings.donation_message ||
@@ -1479,6 +1565,7 @@ ensureInitialSeed()
     await ensureVerifiedCreditsTable(prisma);
     await syncExistingOrdersToCredits(prisma);
     await ensureStudentIpLogsTable();
+    await migrateStaleSeedDateTime();
     await getWebhookSecret(prisma);
     app.listen(PORT, "0.0.0.0", () => {
       console.log(`SP Lab Portal listening on port ${PORT}`);

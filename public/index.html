@@ -640,8 +640,8 @@
       document.getElementById("usn").value = draft.usn || "";
       document.getElementById("branch").value = draft.branch || defaults.defaultBranch || "CSE-General";
       document.getElementById("section").value = draft.section || "";
-      document.getElementById("labDate").value = draft.labDate || defaults.defaultDate || "";
-      document.getElementById("labTime").value = draft.labTime || defaults.defaultTime || "";
+      document.getElementById("labDate").value = defaults.defaultDate || draft.labDate || "";
+      document.getElementById("labTime").value = defaults.defaultTime || draft.labTime || "";
     }
 
     ["studentName", "usn", "branch", "section", "labDate", "labTime"].forEach((id) => {
@@ -1363,5 +1363,108 @@
     })();
   </script>
   <!-- AUTO_DOWNLOAD_END -->
+
+  <!-- AUTO_DATETIME_WIDGET_START -->
+  <style>
+    .dt-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+    .dt-chip {
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(36, 41, 51, 0.16);
+      background: rgba(255, 255, 255, 0.85);
+      color: #343b48;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .dt-chip:hover { border-color: #c8a02e; color: #8c6a0e; background: #fffdf5; }
+  </style>
+  <script>
+    (function () {
+      function getIstPartsClient(offsetDays) {
+        const d = new Date(Date.now() + (offsetDays || 0) * 86400000);
+        const fmt = new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Asia/Kolkata",
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+          hour: "2-digit",
+          hour12: false
+        });
+        const parts = {};
+        for (const p of fmt.formatToParts(d)) parts[p.type] = p.value;
+        return { day: Number(parts.day), month: parts.month, year: Number(parts.year), hour: Number(parts.hour) % 24 };
+      }
+      function ord(n) {
+        const v = n % 100;
+        if (v >= 11 && v <= 13) return n + "th";
+        const l = n % 10;
+        return n + (l === 1 ? "st" : l === 2 ? "nd" : l === 3 ? "rd" : "th");
+      }
+      function autoDate(offsetDays) {
+        const p = getIstPartsClient(offsetDays || 0);
+        return ord(p.day) + " " + p.month + " " + p.year;
+      }
+      function autoSlot() {
+        const h = getIstPartsClient(0).hour;
+        if (h < 11) return "9:00 AM-11:00 AM";
+        if (h < 12) return "11:00 AM-1:00 PM";
+        if (h < 15) return "1:00 PM-3:00 PM";
+        if (h < 18) return "3:00 PM-5:00 PM";
+        return "9:00 AM-11:00 AM";
+      }
+
+      const dateInput = document.getElementById("labDate");
+      const timeInput = document.getElementById("labTime");
+      const branchInput = document.getElementById("branch");
+
+      if (dateInput && (!dateInput.value || dateInput.value === "25th November 2026")) {
+        dateInput.value = autoDate(0);
+      }
+      if (timeInput && !timeInput.value) {
+        timeInput.value = autoSlot();
+      }
+      if (branchInput && !branchInput.value) {
+        branchInput.value = "CSE-General";
+      }
+
+      if (dateInput && dateInput.parentElement && !document.getElementById("dateQuickChips")) {
+        const wrap = document.createElement("div");
+        wrap.id = "dateQuickChips";
+        wrap.className = "dt-chips";
+        [{ label: "Today", offset: 0 }, { label: "Tomorrow", offset: 1 }].forEach((item) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "dt-chip";
+          b.textContent = item.label;
+          b.addEventListener("click", () => {
+            dateInput.value = autoDate(item.offset);
+            dateInput.dispatchEvent(new Event("input", { bubbles: true }));
+          });
+          wrap.appendChild(b);
+        });
+        dateInput.parentElement.appendChild(wrap);
+      }
+
+      if (timeInput && timeInput.parentElement && !document.getElementById("timeQuickChips")) {
+        const wrap = document.createElement("div");
+        wrap.id = "timeQuickChips";
+        wrap.className = "dt-chips";
+        ["9:00 AM-11:00 AM", "11:00 AM-1:00 PM", "1:00 PM-3:00 PM", "3:00 PM-5:00 PM"].forEach((slot) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "dt-chip";
+          b.textContent = slot.replace(/:00 /g, " ");
+          b.addEventListener("click", () => {
+            timeInput.value = slot;
+            timeInput.dispatchEvent(new Event("input", { bubbles: true }));
+          });
+          wrap.appendChild(b);
+        });
+        timeInput.parentElement.appendChild(wrap);
+      }
+    })();
+  </script>
+  <!-- AUTO_DATETIME_WIDGET_END -->
 </body>
 </html>
