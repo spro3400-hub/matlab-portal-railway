@@ -158,3 +158,13 @@ model StudentIpLog {
   @@index([studentName], map: "idx_student_ip_name")
   @@map("student_ip_logs")
 }
+
+model TemplateSourceFile {
+  templateId       String   @id @map("template_id")
+  originalFilename String   @map("original_filename")
+  sourceCode       String   @map("source_code")
+  fileSize         Int      @map("file_size")
+  updatedAt        DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@map("template_source_files")
+}

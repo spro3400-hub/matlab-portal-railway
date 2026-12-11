@@ -1477,5 +1477,169 @@
       setTimeout(loadStudentsDirectory, 900);
     })();
   </script>
+
+  <!-- ADMIN_SOURCE_M_START -->
+  <input id="singleSourceFileInput" type="file" accept=".m,text/plain" style="display:none" />
+  <script>
+    (function () {
+      let sourceMetaMap = {};
+      let pendingTemplateId = null;
+      const filePicker = document.getElementById("singleSourceFileInput");
+
+      function ensureBulkCard() {
+        const poolWrap = document.getElementById("pdfPoolsContainer");
+        if (!poolWrap || document.getElementById("bulkSourceCard")) return;
+        const card = document.createElement("div");
+        card.className = "card";
+        card.id = "bulkSourceCard";
+        card.innerHTML =
+          "<h2>Attach MATLAB Source (.m) Files to PDF Variants</h2>" +
+          "<p style=\"margin:0 0 10px;font-size:12.5px;color:var(--muted)\">Bulk-match multiple <code>.m</code> files to the selected module PDF variants by filename (e.g. <code>lab3_examples_variant1.m</code> &rarr; <code>variant1.pdf</code>), or use the <strong>Upload .m</strong> button on any row below. Student Name/USN/Date/Time headers are personalized automatically on download.</p>" +
+          "<div class=\"row\">" +
+            "<div class=\"field\"><label>Target Module</label><select id=\"bulkSrcModule\"></select></div>" +
+            "<div class=\"field\"><label>Select .m File(s)</label><input id=\"bulkSrcFiles\" type=\"file\" accept=\".m,text/plain\" multiple /></div>" +
+            "<button id=\"bulkSrcBtn\" type=\"button\" class=\"btn btn-dark\">Auto-Match &amp; Upload .m</button>" +
+          "</div>" +
+          "<div id=\"bulkSrcMsg\" style=\"margin-top:8px;font-size:12.5px;font-weight:600\"></div>";
+        poolWrap.parentElement.insertBefore(card, poolWrap);
+
+        document.getElementById("bulkSrcBtn").addEventListener("click", async () => {
+          const modId = document.getElementById("bulkSrcModule").value;
+          const files = document.getElementById("bulkSrcFiles").files;
+          const msg = document.getElementById("bulkSrcMsg");
+          if (!modId || !files.length) { msg.textContent = "Select a module and one or more .m files."; msg.style.color = "var(--danger)"; return; }
+          const fd = new FormData();
+          for (const f of files) fd.append("sources", f);
+          msg.textContent = "Uploading & matching .m files...";
+          msg.style.color = "var(--muted)";
+          try {
+            const data = await api("/api/admin/modules/" + modId + "/sources-bulk", { method: "POST", body: fd });
+            if (!data.ok) throw new Error(data.error);
+            const mCount = (data.matched || []).length;
+            const uList = data.unmatched || [];
+            msg.textContent = "Attached " + mCount + " .m file(s)." + (uList.length ? " Unmatched: " + uList.join(", ") : "");
+            msg.style.color = mCount > 0 ? "var(--success)" : "var(--danger)";
+            document.getElementById("bulkSrcFiles").value = "";
+            await refreshSourceMeta();
+          } catch (err) {
+            msg.textContent = err.message || "Bulk upload failed.";
+            msg.style.color = "var(--danger)";
+          }
+        });
+      }
+
+      function syncBulkModuleDropdown() {
+        const sel = document.getElementById("bulkSrcModule");
+        if (!sel || typeof cachedModules === "undefined") return;
+        const prev = sel.value;
+        sel.innerHTML = "";
+        for (const m of cachedModules) {
+          const opt = document.createElement("option");
+          opt.value = m.id;
+          opt.textContent = m.title;
+          sel.appendChild(opt);
+        }
+        if (prev && cachedModules.some((m) => m.id === prev)) sel.value = prev;
+      }
+
+      function decoratePoolRows() {
+        ensureBulkCard();
+        syncBulkModuleDropdown();
+        const poolWrap = document.getElementById("pdfPoolsContainer");
+        if (!poolWrap) return;
+        const previewLinks = poolWrap.querySelectorAll("a[href*=\"/api/admin/templates/\"][href*=\"/preview\"]");
+        previewLinks.forEach((a) => {
+          const match = (a.getAttribute("href") || "").match(/\/api\/admin\/templates\/([^/]+)\/preview/);
+          if (!match) return;
+          const tplId = match[1];
+          const cell = a.parentElement;
+          if (!cell) return;
+          const oldBox = cell.querySelector(".src-m-controls");
+          if (oldBox) oldBox.remove();
+
+          const meta = sourceMetaMap[tplId];
+          const box = document.createElement("div");
+          box.className = "src-m-controls";
+          box.style.marginTop = "6px";
+          box.style.display = "flex";
+          box.style.flexWrap = "wrap";
+          box.style.gap = "5px";
+          box.style.alignItems = "center";
+
+          const badge = document.createElement("span");
+          badge.className = "pill " + (meta ? "VERIFIED" : "EXHAUSTED");
+          badge.textContent = meta ? (".m: " + meta.originalFilename) : "No .m";
+          box.appendChild(badge);
+
+          const upBtn = document.createElement("button");
+          upBtn.type = "button";
+          upBtn.className = "btn btn-sm";
+          upBtn.textContent = meta ? "Replace .m" : "Upload .m";
+          upBtn.addEventListener("click", () => {
+            pendingTemplateId = tplId;
+            filePicker.value = "";
+            filePicker.click();
+          });
+          box.appendChild(upBtn);
+
+          if (meta) {
+            const pv = document.createElement("a");
+            pv.className = "btn btn-sm";
+            pv.target = "_blank";
+            pv.href = "/api/admin/templates/" + tplId + "/source/preview";
+            pv.textContent = "View .m";
+            box.appendChild(pv);
+
+            const del = document.createElement("button");
+            del.type = "button";
+            del.className = "btn btn-sm btn-danger";
+            del.textContent = "Del .m";
+            del.addEventListener("click", async () => {
+              await api("/api/admin/templates/" + tplId + "/source", { method: "DELETE" });
+              await refreshSourceMeta();
+            });
+            box.appendChild(del);
+          }
+
+          cell.appendChild(box);
+        });
+      }
+
+      async function refreshSourceMeta() {
+        try {
+          const data = await api("/api/admin/template-sources");
+          if (data && data.ok) {
+            sourceMetaMap = data.sources || {};
+            decoratePoolRows();
+          }
+        } catch {}
+      }
+
+      filePicker?.addEventListener("change", async () => {
+        const file = filePicker.files && filePicker.files[0];
+        if (!file || !pendingTemplateId) return;
+        const fd = new FormData();
+        fd.append("source", file);
+        try {
+          const data = await api("/api/admin/templates/" + pendingTemplateId + "/source", { method: "POST", body: fd });
+          if (!data.ok) alert(data.error || "Failed to upload .m file");
+          await refreshSourceMeta();
+        } catch {
+          alert("Upload failed.");
+        }
+      });
+
+      const poolWrap = document.getElementById("pdfPoolsContainer");
+      if (poolWrap) {
+        let timer = null;
+        new MutationObserver(() => {
+          clearTimeout(timer);
+          timer = setTimeout(refreshSourceMeta, 120);
+        }).observe(poolWrap, { childList: true });
+      }
+      setTimeout(refreshSourceMeta, 800);
+    })();
+  </script>
+  <!-- ADMIN_SOURCE_M_END -->
 </body>
 </html>

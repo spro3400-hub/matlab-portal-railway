@@ -7,6 +7,15 @@ import multer from "multer";
 import archiver from "archiver";
 import { prisma } from "./db.js";
 import {
+  ensureTemplateSourceTable,
+  makeMatlabSafeFilename,
+  personalizeMatlabSource,
+  upsertTemplateSource,
+  getTemplateSource,
+  getTemplateSourceMetaMap,
+  deleteTemplateSource
+} from "./sourceService.js";
+import {
   ensureVerifiedCreditsTable,
   syncExistingOrdersToCredits,
   getStrictPaymentEnabled,
@@ -46,6 +55,15 @@ const pdfUpload = multer({
   fileFilter: (_req, file, cb) => {
     const ok = file.mimetype === "application/pdf" || file.originalname.toLowerCase().endsWith(".pdf");
     cb(ok ? null : new Error("Only PDF files are allowed."), ok);
+  }
+});
+
+const sourceUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 12 },
+  fileFilter: (_req, file, cb) => {
+    const ok = file.originalname.toLowerCase().endsWith(".m") || file.mimetype === "text/plain" || file.mimetype === "application/octet-stream";
+    cb(ok ? null : new Error("Only MATLAB .m source files are allowed."), ok);
   }
 });
 
@@ -1110,6 +1128,7 @@ app.patch("/api/admin/templates/:id", requireAdmin, async (req, res) => {
 
 app.delete("/api/admin/templates/:id", requireAdmin, async (req, res) => {
   try {
+    await deleteTemplateSource(prisma, req.params.id).catch(() => {});
     await prisma.pdfTemplate.delete({ where: { id: req.params.id } });
     res.json({ ok: true });
   } catch (err) {
@@ -1490,6 +1509,157 @@ app.delete("/api/admin/payment-verification/credits/:utr", requireAdmin, async (
   }
 });
 
+app.get("/api/orders/:orderToken/sources", async (req, res) => {
+  try {
+    const order = await prisma.downloadOrder.findUnique({
+      where: { orderToken: req.params.orderToken },
+      include: { items: { orderBy: { slotIndex: "asc" } } }
+    });
+    if (!order) return res.status(404).json({ ok: false, error: "Invalid order token." });
+    const metaMap = await getTemplateSourceMetaMap(prisma, order.items.map((i) => i.templateId));
+    const sources = {};
+    for (const item of order.items) {
+      const meta = metaMap.get(item.templateId);
+      if (meta) {
+        sources[item.id] = {
+          itemId: item.id,
+          filename: makeMatlabSafeFilename(item.generatedFilename, order.usn),
+          downloadUrl: "/api/download-source/" + order.orderToken + "/" + item.id,
+          fileSize: meta.fileSize
+        };
+      }
+    }
+    res.json({ ok: true, sources });
+  } catch {
+    res.status(500).json({ ok: false, error: "Failed to check source files." });
+  }
+});
+
+app.get("/api/download-source/:orderToken/:itemId", async (req, res) => {
+  try {
+    const { orderToken, itemId } = req.params;
+    const order = await prisma.downloadOrder.findUnique({
+      where: { orderToken },
+      include: { items: true }
+    });
+    if (!order) return res.status(404).send("Invalid download link.");
+    const item = order.items.find((i) => i.id === itemId);
+    if (!item) return res.status(404).send("Requested item not found in this order.");
+    const src = await getTemplateSource(prisma, item.templateId);
+    if (!src) return res.status(404).send("No MATLAB source (.m) file attached to this variant.");
+    const personalized = personalizeMatlabSource(src.source_code, {
+      studentName: order.studentName,
+      usn: order.usn,
+      branch: order.branch,
+      section: order.section,
+      labDate: order.labDate,
+      labTime: order.labTime
+    });
+    const safeName = makeMatlabSafeFilename(item.generatedFilename, order.usn);
+    const buf = Buffer.from(personalized, "utf8");
+    res.setHeader("Content-Type", "text/plain; charset=utf-8");
+    res.setHeader("Content-Disposition", "attachment; filename=\"" + safeName + "\"" );
+    res.setHeader("Content-Length", String(buf.length));
+    res.setHeader("Cache-Control", "no-store");
+    res.send(buf);
+  } catch {
+    res.status(500).send("Error generating personalized MATLAB source file.");
+  }
+});
+
+app.get("/api/admin/template-sources", requireAdmin, async (_req, res) => {
+  try {
+    const rows = await prisma.$queryRawUnsafe(
+      "SELECT template_id, original_filename, file_size, updated_at FROM template_source_files"
+    );
+    const sources = {};
+    for (const r of rows) {
+      sources[r.template_id] = {
+        originalFilename: r.original_filename,
+        fileSize: Number(r.file_size || 0),
+        updatedAt: r.updated_at
+      };
+    }
+    res.json({ ok: true, sources });
+  } catch {
+    res.status(500).json({ ok: false, error: "Failed to load template sources." });
+  }
+});
+
+app.post("/api/admin/templates/:id/source", requireAdmin, sourceUpload.single("source"), async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ ok: false, error: "Choose a .m file first." });
+    const tpl = await prisma.pdfTemplate.findUnique({ where: { id: req.params.id }, select: { id: true } });
+    if (!tpl) return res.status(404).json({ ok: false, error: "PDF template not found." });
+    const sourceText = req.file.buffer.toString("utf8");
+    const saved = await upsertTemplateSource(prisma, tpl.id, req.file.originalname, sourceText);
+    res.json({ ok: true, source: saved });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message || "Failed to upload .m file." });
+  }
+});
+
+app.post("/api/admin/modules/:id/sources-bulk", requireAdmin, sourceUpload.array("sources", 12), async (req, res) => {
+  try {
+    const files = req.files || [];
+    if (!files.length) return res.status(400).json({ ok: false, error: "Select one or more .m files." });
+    const templates = await prisma.pdfTemplate.findMany({
+      where: { moduleId: req.params.id },
+      select: { id: true, label: true, originalFilename: true }
+    });
+    const normStem = (name) => String(name || "").toLowerCase().replace(/\.(pdf|m)$/i, "").replace(/-\d+$/, "").replace(/[^a-z0-9]+/g, "");
+    const variantNum = (name) => { const m = String(name || "").match(/variant[\s_-]*(\d+)/i); return m ? m[1] : ""; };
+    const matched = [];
+    const unmatched = [];
+    for (const f of files) {
+      const fStem = normStem(f.originalname);
+      const fVar = variantNum(f.originalname);
+      let hit = templates.find((t) => normStem(t.originalFilename) === fStem || normStem(t.label) === fStem);
+      if (!hit && fVar) {
+        const varHits = templates.filter((t) => variantNum(t.originalFilename) === fVar || variantNum(t.label) === fVar);
+        if (varHits.length === 1) hit = varHits[0];
+      }
+      if (hit) {
+        await upsertTemplateSource(prisma, hit.id, f.originalname, f.buffer.toString("utf8"));
+        matched.push({ source: f.originalname, template: hit.label });
+      } else {
+        unmatched.push(f.originalname);
+      }
+    }
+    res.json({ ok: true, matched, unmatched });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message || "Bulk .m upload failed." });
+  }
+});
+
+app.get("/api/admin/templates/:id/source/preview", requireAdmin, async (req, res) => {
+  try {
+    const src = await getTemplateSource(prisma, req.params.id);
+    if (!src) return res.status(404).send("No .m file attached to this variant.");
+    const sample = personalizeMatlabSource(src.source_code, {
+      studentName: "Aarav Sharma",
+      usn: "26BTRCN999",
+      branch: "CSE-General",
+      section: "B",
+      labDate: "11th December 2026",
+      labTime: "1:00 PM-3:00 PM"
+    });
+    res.setHeader("Content-Type", "text/plain; charset=utf-8");
+    res.send(sample);
+  } catch {
+    res.status(500).send("Preview failed.");
+  }
+});
+
+app.delete("/api/admin/templates/:id/source", requireAdmin, async (req, res) => {
+  try {
+    await deleteTemplateSource(prisma, req.params.id);
+    res.json({ ok: true });
+  } catch {
+    res.status(500).json({ ok: false, error: "Failed to remove .m file." });
+  }
+});
+
 app.get("/api/admin/settings", requireAdmin, async (_req, res) => {
   try {
     res.json({ ok: true, settings: await getSettingsMap() });
@@ -1565,6 +1735,7 @@ ensureInitialSeed()
     await ensureVerifiedCreditsTable(prisma);
     await syncExistingOrdersToCredits(prisma);
     await ensureStudentIpLogsTable();
+    await ensureTemplateSourceTable(prisma);
     await migrateStaleSeedDateTime();
     await getWebhookSecret(prisma);
     app.listen(PORT, "0.0.0.0", () => {

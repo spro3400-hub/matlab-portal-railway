@@ -1466,5 +1466,96 @@
     })();
   </script>
   <!-- AUTO_DATETIME_WIDGET_END -->
+
+  <!-- SOURCE_M_DOWNLOAD_START -->
+  <style>
+    .dl-btn-group { display: flex; gap: 7px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+    .dl-src-btn {
+      padding: 9px 12px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #242933, #171b22);
+      color: #f5db84;
+      border: 1px solid rgba(200, 160, 46, 0.55);
+      font-size: 12.5px;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .dl-src-btn:hover { opacity: 0.92; }
+    .dl-src-hint { font-size: 11px; color: #647082; font-family: ui-monospace, SFMono-Regular, monospace; margin-top: 2px; }
+  </style>
+  <script>
+    (function () {
+      const prevFetch = window.fetch.bind(window);
+
+      async function attachSourceButtons(orderToken, files) {
+        if (!orderToken || !Array.isArray(files) || !files.length) return;
+        try {
+          const r = await prevFetch("/api/orders/" + encodeURIComponent(orderToken) + "/sources", { cache: "no-store" });
+          if (!r.ok) return;
+          const payload = await r.json();
+          const map = (payload && payload.sources) || {};
+          if (!Object.keys(map).length) return;
+
+          const inject = () => {
+            const listEl = document.getElementById("downloadList");
+            if (!listEl) return false;
+            let injectedAny = false;
+            for (const f of files) {
+              const src = map[f.itemId];
+              if (!src) continue;
+              const anchors = Array.from(listEl.querySelectorAll("a"));
+              const pdfAnchor = anchors.find((a) => (a.getAttribute("href") || "").includes(f.itemId) && !(a.getAttribute("href") || "").includes("download-source"));
+              if (!pdfAnchor) continue;
+              const row = pdfAnchor.parentElement;
+              if (!row || row.querySelector("[data-src-item=\"" + f.itemId + "\"]")) continue;
+
+              let group = pdfAnchor.closest(".dl-btn-group");
+              if (!group) {
+                group = document.createElement("div");
+                group.className = "dl-btn-group";
+                row.insertBefore(group, pdfAnchor);
+                group.appendChild(pdfAnchor);
+              }
+
+              const srcLink = document.createElement("a");
+              srcLink.className = "dl-src-btn";
+              srcLink.href = src.downloadUrl;
+              srcLink.setAttribute("download", src.filename);
+              srcLink.setAttribute("data-src-item", f.itemId);
+              srcLink.textContent = "Source (.m)";
+              group.appendChild(srcLink);
+
+              const infoCol = row.firstElementChild;
+              if (infoCol && infoCol !== group && !infoCol.querySelector(".dl-src-hint")) {
+                const hint = document.createElement("div");
+                hint.className = "dl-src-hint";
+                hint.textContent = "Source: " + src.filename;
+                infoCol.appendChild(hint);
+              }
+              injectedAny = true;
+            }
+            return injectedAny;
+          };
+
+          setTimeout(() => { if (!inject()) setTimeout(inject, 250); }, 80);
+        } catch {}
+      }
+
+      window.fetch = async function (input, init) {
+        const res = await prevFetch(input, init);
+        const url = typeof input === "string" ? input : (input && input.url) || "";
+        if (url.includes("/api/orders/unlock") && res && res.ok && res.status === 200) {
+          res.clone().json().then((data) => {
+            if (data && data.ok && data.orderToken && Array.isArray(data.files)) {
+              attachSourceButtons(data.orderToken, data.files);
+            }
+          }).catch(() => {});
+        }
+        return res;
+      };
+    })();
+  </script>
+  <!-- SOURCE_M_DOWNLOAD_END -->
 </body>
 </html>
