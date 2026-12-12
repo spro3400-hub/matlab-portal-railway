@@ -1495,5 +1495,802 @@
     })();
   </script>
   <!-- QR_FUNNEL_ONLY_END -->
+
+  <!-- WIZARD_TABS_V3_START -->
+  <style>
+    .wiz-stepper {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .wiz-tab {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 11px 10px;
+      border-radius: 13px;
+      border: 1.5px solid rgba(36, 41, 51, 0.12);
+      background: rgba(255, 255, 255, 0.78);
+      color: #647082;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .wiz-tab .wiz-n {
+      width: 21px;
+      height: 21px;
+      border-radius: 50%;
+      background: #e2e6ee;
+      color: #343b48;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .wiz-tab.active {
+      background: linear-gradient(135deg, #242933, #171b22);
+      color: #f5db84;
+      border-color: #c8a02e;
+      box-shadow: 0 8px 20px rgba(36, 41, 51, 0.16);
+    }
+    .wiz-tab.active .wiz-n { background: #c8a02e; color: #181c24; }
+    .wiz-tab.done {
+      border-color: rgba(21, 128, 61, 0.45);
+      color: #166534;
+      background: rgba(240, 253, 244, 0.9);
+    }
+    .wiz-tab.done .wiz-n { background: #16a34a; color: #ffffff; }
+    .wiz-hidden { display: none !important; }
+    .wiz-nav {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .wiz-btn-back {
+      flex: 0.75;
+      padding: 13px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(36, 41, 51, 0.18);
+      background: #ffffff;
+      color: #242933;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .wiz-btn-next {
+      flex: 1.5;
+      padding: 13px 16px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(135deg, #d7b13f, #a67f17);
+      color: #ffffff;
+      font-size: 14.5px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(166, 127, 23, 0.25);
+    }
+    .wiz-summary-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 11px 13px;
+      border-radius: 12px;
+      background: rgba(36, 41, 51, 0.05);
+      border: 1px solid rgba(36, 41, 51, 0.12);
+      margin-bottom: 12px;
+      font-size: 12.5px;
+    }
+    .wiz-summary-bar button {
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(36, 41, 51, 0.18);
+      background: #ffffff;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .ongoing-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      color: #ffffff;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 7px;
+      box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3);
+    }
+    .ongoing-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #bbf7d0;
+      animation: ogPulse 1.4s infinite;
+    }
+    @keyframes ogPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.75); }
+    }
+    .mod-card.is-ongoing {
+      border-color: rgba(22, 163, 74, 0.65);
+      background: linear-gradient(180deg, #f7fff9, #ffffff);
+    }
+    @media (max-width: 520px) {
+      .wiz-tab { font-size: 11.5px; padding: 9px 6px; gap: 5px; }
+    }
+  </style>
+  <script>
+    (function () {
+      const CACHE_KEY = "sp_portal_wizard_cache_v3";
+      const TODAY_KEY = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+      let activeStep = 1;
+      let restoredOnce = false;
+
+      const modulesGrid = document.getElementById("modulesGrid");
+      const orderForm = document.getElementById("orderForm");
+      const modCardContainer = modulesGrid ? modulesGrid.closest(".card") : null;
+      const formCardContainer = orderForm ? orderForm.closest(".card") : null;
+      const formGrid = orderForm ? orderForm.querySelector(".form-grid") : null;
+      const paySection = document.getElementById("paidAuthBox") || document.getElementById("paymentBox");
+      const refundBox = document.getElementById("refundNotice");
+      const submitBtn = document.getElementById("submitBtn");
+      const statusMsg = document.getElementById("statusMsg");
+      const formTitleEl = formCardContainer ? formCardContainer.querySelector("h2") : null;
+      const formStepBadge = formCardContainer ? formCardContainer.querySelector(".step-num") : null;
+
+      if (!modCardContainer || !formCardContainer || !orderForm) return;
+
+      function readCache() {
+        try { return JSON.parse(localStorage.getItem(CACHE_KEY) || "{}"); } catch { return {}; }
+      }
+
+      function writeCache(extra) {
+        const prev = readCache();
+        const modId = (typeof selectedModule !== "undefined" && selectedModule && selectedModule.id) || prev.selectedModuleId || "";
+        const utrVal = (document.getElementById("utrNumber")?.value || "").trim();
+        const utrByModule = { ...(prev.utrByModule || {}) };
+        if (modId) utrByModule[modId] = utrVal;
+        const next = {
+          ...prev,
+          savedDay: TODAY_KEY,
+          selectedModuleId: modId,
+          activeStep,
+          studentName: document.getElementById("studentName")?.value || "",
+          usn: document.getElementById("usn")?.value || "",
+          branch: document.getElementById("branch")?.value || "",
+          section: document.getElementById("section")?.value || "",
+          labDate: document.getElementById("labDate")?.value || "",
+          labTime: document.getElementById("labTime")?.value || "",
+          utrNumber: utrVal,
+          utrByModule,
+          accessCode: document.getElementById("accessCode")?.value || "",
+          ...(extra || {})
+        };
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify(next)); } catch {}
+      }
+
+      const stepper = document.createElement("div");
+      stepper.id = "wizardStepper";
+      stepper.className = "wiz-stepper";
+      stepper.innerHTML =
+        "<button type=\"button\" class=\"wiz-tab active\" data-step=\"1\"><span class=\"wiz-n\">1</span><span>Module</span></button>" +
+        "<button type=\"button\" class=\"wiz-tab\" data-step=\"2\"><span class=\"wiz-n\">2</span><span>Details</span></button>" +
+        "<button type=\"button\" class=\"wiz-tab\" data-step=\"3\"><span class=\"wiz-n\">3</span><span>Payment</span></button>";
+      modCardContainer.parentElement.insertBefore(stepper, modCardContainer);
+
+      const step1Nav = document.createElement("div");
+      step1Nav.className = "wiz-nav";
+      step1Nav.innerHTML = "<button type=\"button\" id=\"wizStep1Next\" class=\"wiz-btn-next\">Continue to Details &rarr;</button>";
+      modCardContainer.appendChild(step1Nav);
+
+      const step2Nav = document.createElement("div");
+      step2Nav.id = "wizStep2Nav";
+      step2Nav.className = "wiz-nav";
+      step2Nav.innerHTML =
+        "<button type=\"button\" id=\"wizStep2Back\" class=\"wiz-btn-back\">&larr; Module</button>" +
+        "<button type=\"button\" id=\"wizStep2Next\" class=\"wiz-btn-next\">Continue to Payment &rarr;</button>";
+      if (formGrid) formGrid.insertAdjacentElement("afterend", step2Nav);
+
+      const step3Summary = document.createElement("div");
+      step3Summary.id = "wizStep3Summary";
+      step3Summary.className = "wiz-summary-bar wiz-hidden";
+      if (formGrid) formGrid.insertAdjacentElement("beforebegin", step3Summary);
+
+      const step3BackWrap = document.createElement("div");
+      step3BackWrap.id = "wizStep3BackWrap";
+      step3BackWrap.className = "wiz-nav wiz-hidden";
+      step3BackWrap.style.marginTop = "10px";
+      step3BackWrap.innerHTML = "<button type=\"button\" id=\"wizStep3Back\" class=\"wiz-btn-back\" style=\"flex:1\">&larr; Back to Edit Details</button>";
+      if (statusMsg) statusMsg.insertAdjacentElement("afterend", step3BackWrap);
+
+      function isPaidModule(mod) {
+        if (!mod) return false;
+        if (mod.accessMode === "FREE" || mod.accessMode === "DONATION") return false;
+        return Number(mod.priceInr || 0) > 0;
+      }
+
+      function applyModuleFieldVisibility() {
+        const mod = (typeof selectedModule !== "undefined") ? selectedModule : null;
+        const vf = (mod && mod.visibleFields) ? mod.visibleFields : { name: true, usn: true, branch: true, section: true, date: true, time: true, branchLabel: "Branch" };
+        const mapping = [
+          { id: "studentName", show: vf.name !== false },
+          { id: "usn", show: vf.usn !== false },
+          { id: "branch", show: vf.branch !== false },
+          { id: "section", show: vf.section !== false },
+          { id: "labDate", show: vf.date !== false },
+          { id: "labTime", show: vf.time !== false }
+        ];
+        for (const item of mapping) {
+          const inp = document.getElementById(item.id);
+          if (!inp || !inp.parentElement) continue;
+          inp.parentElement.classList.toggle("wiz-hidden", !item.show);
+          inp.required = item.show;
+        }
+        const branchLbl = document.querySelector("label[for=\"branch\"]");
+        if (branchLbl) branchLbl.textContent = vf.branchLabel === "Class" ? "Class / Branch" : "Branch";
+      }
+
+      function decorateOngoingBadges() {
+        if (typeof portalConfig === "undefined" || !portalConfig || !Array.isArray(portalConfig.modules)) return;
+        const cards = modulesGrid.querySelectorAll(".mod-card");
+        cards.forEach((card, i) => {
+          const mod = portalConfig.modules[i];
+          if (!mod) return;
+          card.dataset.modId = mod.id;
+          const existing = card.querySelector(".ongoing-pill");
+          if (mod.isOngoing) {
+            card.classList.add("is-ongoing");
+            if (!existing) {
+              const pill = document.createElement("div");
+              pill.className = "ongoing-pill";
+              pill.innerHTML = "<span class=\"ongoing-dot\"></span><span>" + String(mod.badgeLabel || "ONGOING") + "</span>";
+              card.insertBefore(pill, card.firstChild);
+            }
+          } else {
+            card.classList.remove("is-ongoing");
+            if (existing) existing.remove();
+          }
+        });
+      }
+
+      function validateDetailsStep(showNative) {
+        const visibleInputs = formGrid ? Array.from(formGrid.querySelectorAll("input")).filter((el) => !el.parentElement.classList.contains("wiz-hidden")) : [];
+        for (const inp of visibleInputs) {
+          if (!inp.value.trim()) {
+            if (showNative) inp.reportValidity();
+            return false;
+          }
+        }
+        const usnVal = (document.getElementById("usn")?.value || "").trim().toUpperCase();
+        if (usnVal && !/^[A-Z0-9]{5,20}$/.test(usnVal)) {
+          if (showNative) alert("Enter a valid alphanumeric USN (5-20 characters).");
+          return false;
+        }
+        return true;
+      }
+
+      function syncModuleUtrFromCache() {
+        const mod = (typeof selectedModule !== "undefined") ? selectedModule : null;
+        if (!mod) return;
+        const c = readCache();
+        const utrInp = document.getElementById("utrNumber");
+        if (utrInp && c.utrByModule && Object.prototype.hasOwnProperty.call(c.utrByModule, mod.id)) {
+          utrInp.value = c.utrByModule[mod.id] || "";
+          const cnt = document.getElementById("utrCount");
+          if (cnt) cnt.textContent = utrInp.value.length + " / 12 digits";
+        }
+      }
+
+      function renderStep(step, save) {
+        const mod = (typeof selectedModule !== "undefined") ? selectedModule : null;
+        if (step > 1 && (!mod || !mod.ready)) step = 1;
+        if (step === 3 && !validateDetailsStep(false)) step = 2;
+        activeStep = step;
+
+        applyModuleFieldVisibility();
+        const paid = isPaidModule(mod);
+
+        stepper.querySelectorAll(".wiz-tab").forEach((btn) => {
+          const s = Number(btn.dataset.step);
+          btn.classList.toggle("active", s === activeStep);
+          btn.classList.toggle("done", s < activeStep);
+          if (s === 3) {
+            const labelSpan = btn.querySelectorAll("span")[1];
+            if (labelSpan) labelSpan.textContent = paid ? "Payment" : "Unlock";
+          }
+        });
+
+        modCardContainer.classList.toggle("wiz-hidden", activeStep !== 1);
+        formCardContainer.classList.toggle("wiz-hidden", activeStep === 1);
+
+        const step1Btn = document.getElementById("wizStep1Next");
+        if (step1Btn) {
+          step1Btn.textContent = mod ? ("Continue with " + mod.title + " →") : "Select a Module First";
+          step1Btn.disabled = !mod || !mod.ready;
+        }
+
+        if (formGrid) formGrid.classList.toggle("wiz-hidden", activeStep !== 2);
+        step2Nav.classList.toggle("wiz-hidden", activeStep !== 2);
+        const step2NextBtn = document.getElementById("wizStep2Next");
+        if (step2NextBtn) {
+          step2NextBtn.textContent = paid ? "Continue to Payment →" : "Continue to Unlock →";
+        }
+
+        const onStep3 = activeStep === 3;
+        step3Summary.classList.toggle("wiz-hidden", !onStep3);
+        step3BackWrap.classList.toggle("wiz-hidden", !onStep3);
+        if (paySection) paySection.classList.toggle("wiz-hidden", !onStep3);
+        if (refundBox) refundBox.classList.toggle("wiz-hidden", !onStep3 || !paid);
+        if (submitBtn) submitBtn.classList.toggle("wiz-hidden", !onStep3);
+        if (statusMsg) statusMsg.classList.toggle("wiz-hidden", !onStep3);
+
+        if (formTitleEl) {
+          formTitleEl.textContent = onStep3 ? (paid ? "Payment & UTR Verification" : "Confirm & Unlock Download") : "Enter Student Details";
+        }
+        if (formStepBadge) {
+          formStepBadge.textContent = onStep3 ? "3" : "2";
+        }
+
+        if (onStep3 && mod) {
+          const nm = (document.getElementById("studentName")?.value || "").trim();
+          const usn = (document.getElementById("usn")?.value || "").trim().toUpperCase();
+          const feeTxt = paid ? ("Rs." + mod.priceInr) : "FREE";
+          step3Summary.innerHTML =
+            "<div><strong>" + mod.title + "</strong> (" + feeTxt + ")<br><span style=\"color:#647082\">" + nm + " &bull; " + usn + "</span></div>" +
+            "<button type=\"button\" id=\"wizQuickEditBtn\">Edit</button>";
+          document.getElementById("wizQuickEditBtn")?.addEventListener("click", () => renderStep(2, true));
+        }
+
+        if (save !== false) writeCache();
+      }
+
+      stepper.querySelectorAll(".wiz-tab").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const target = Number(btn.dataset.step);
+          if (target === 1) return renderStep(1, true);
+          if (target === 2) {
+            if (typeof selectedModule === "undefined" || !selectedModule || !selectedModule.ready) return;
+            return renderStep(2, true);
+          }
+          if (target === 3) {
+            if (!validateDetailsStep(true)) return;
+            return renderStep(3, true);
+          }
+        });
+      });
+
+      document.getElementById("wizStep1Next")?.addEventListener("click", () => {
+        if (typeof selectedModule === "undefined" || !selectedModule || !selectedModule.ready) return;
+        renderStep(2, true);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+      document.getElementById("wizStep2Back")?.addEventListener("click", () => renderStep(1, true));
+      document.getElementById("wizStep2Next")?.addEventListener("click", () => {
+        if (!validateDetailsStep(true)) return;
+        renderStep(3, true);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+      document.getElementById("wizStep3Back")?.addEventListener("click", () => renderStep(2, true));
+
+      ["studentName", "usn", "branch", "section", "labDate", "labTime", "utrNumber", "accessCode"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener("input", () => writeCache());
+      });
+
+      function restoreFromCache() {
+        if (restoredOnce) return;
+        if (typeof portalConfig === "undefined" || !portalConfig || !Array.isArray(portalConfig.modules) || !portalConfig.modules.length) return;
+        restoredOnce = true;
+        decorateOngoingBadges();
+
+        const c = readCache();
+        const setIf = (id, val) => {
+          const el = document.getElementById(id);
+          if (el && val) el.value = val;
+        };
+        setIf("studentName", c.studentName);
+        setIf("usn", c.usn);
+        setIf("branch", c.branch);
+        setIf("section", c.section);
+        if (c.savedDay === TODAY_KEY) {
+          if (c.labDate) setIf("labDate", c.labDate);
+          if (c.labTime) setIf("labTime", c.labTime);
+        }
+        setIf("accessCode", c.accessCode);
+
+        if (c.selectedModuleId) {
+          const cards = modulesGrid.querySelectorAll(".mod-card");
+          const targetIdx = portalConfig.modules.findIndex((m) => m.id === c.selectedModuleId && m.ready);
+          if (targetIdx !== -1 && cards[targetIdx]) {
+            cards[targetIdx].click();
+          }
+        }
+
+        const activeId = (typeof selectedModule !== "undefined" && selectedModule && selectedModule.id) || c.selectedModuleId || "";
+        const savedUtr = (c.utrByModule && activeId && c.utrByModule[activeId]) || c.utrNumber || "";
+        const utrEl = document.getElementById("utrNumber");
+        if (utrEl && savedUtr) {
+          utrEl.value = savedUtr;
+          const cnt = document.getElementById("utrCount");
+          if (cnt) cnt.textContent = savedUtr.length + " / 12 digits";
+        }
+
+        const savedStep = Number(c.activeStep) || 1;
+        renderStep(savedStep >= 1 && savedStep <= 3 ? savedStep : 1, false);
+      }
+
+      modulesGrid.addEventListener("click", () => {
+        setTimeout(() => {
+          decorateOngoingBadges();
+          syncModuleUtrFromCache();
+          renderStep(activeStep, true);
+        }, 20);
+      });
+
+      const obs = new MutationObserver(() => {
+        decorateOngoingBadges();
+        if (!restoredOnce) setTimeout(restoreFromCache, 30);
+      });
+      obs.observe(modulesGrid, { childList: true });
+
+      setTimeout(() => {
+        decorateOngoingBadges();
+        restoreFromCache();
+        if (!restoredOnce) renderStep(1, false);
+      }, 450);
+    })();
+  </script>
+  <!-- WIZARD_TABS_V3_END -->
+
+  <!-- PORTAL_ACCESS_V4_START -->
+  <style>
+    .wv-banner {
+      position: sticky;
+      top: 0;
+      z-index: 99990;
+      background: linear-gradient(135deg, #1e2430, #2c3445);
+      color: #ffffff;
+      border-bottom: 2px solid #c8a02e;
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.2);
+    }
+    .wv-banner-text { flex: 1; min-width: 190px; line-height: 1.35; }
+    .wv-banner-text strong { color: #f5db84; }
+    .wv-banner-actions { display: flex; gap: 7px; align-items: center; }
+    .wv-btn {
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1px solid rgba(245, 219, 132, 0.55);
+      background: #c8a02e;
+      color: #171b22;
+      font-size: 12px;
+      font-weight: 800;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .wv-btn-ghost {
+      background: transparent;
+      color: #f5db84;
+      border-color: rgba(245, 219, 132, 0.4);
+    }
+    .wv-close {
+      background: none;
+      border: none;
+      color: #cbd5e1;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0 4px;
+    }
+    .recover-top-btn {
+      padding: 7px 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(200, 160, 46, 0.55);
+      background: linear-gradient(135deg, #242933, #171b22);
+      color: #f5db84;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .recover-top-btn:hover { opacity: 0.92; }
+    .rec-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 20, 28, 0.66);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100001;
+    }
+    .rec-bg.open { display: flex; }
+    .rec-card {
+      width: 100%;
+      max-width: 460px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: #ffffff;
+      border-radius: 20px;
+      border: 1px solid rgba(200, 160, 46, 0.45);
+      padding: 20px;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.3);
+      color: #242933;
+    }
+    .rec-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .rec-head h3 { margin: 0; font-size: 17px; font-weight: 800; }
+    .rec-row { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .rec-order {
+      margin-top: 10px;
+      padding: 11px 12px;
+      border-radius: 12px;
+      background: #f8f9fb;
+      border: 1px solid rgba(36, 41, 51, 0.12);
+    }
+    .rec-file {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed rgba(36, 41, 51, 0.12);
+    }
+    .rec-dl-pdf {
+      padding: 7px 11px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #d7b13f, #a67f17);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .rec-dl-src {
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: #242933;
+      color: #f5db84;
+      border: 1px solid rgba(200, 160, 46, 0.55);
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    @media (max-width: 480px) {
+      .rec-row { grid-template-columns: 1fr; }
+    }
+  </style>
+
+  <div id="recoverModal" class="rec-bg" role="dialog" aria-modal="true" aria-label="My Unlocked Files">
+    <div class="rec-card">
+      <div class="rec-head">
+        <h3>My Unlocked Files</h3>
+        <button id="recCloseBtn" type="button" style="border:1px solid rgba(36,41,51,0.16);background:#fff;border-radius:8px;padding:5px 10px;font-weight:700;cursor:pointer">Close</button>
+      </div>
+      <p style="margin:0 0 12px;font-size:12.5px;color:#57606f">Enter your USN and the <strong>last 4 digits</strong> of any paid 12-digit UTR to re-download all your unlocked PDFs &amp; <code>.m</code> files.</p>
+      <form id="recoverForm">
+        <div class="rec-row">
+          <div><label for="recUsn">USN</label><input id="recUsn" required placeholder="e.g. 26BTRCN216" style="text-transform:uppercase" /></div>
+          <div><label for="recUtr4">Last 4 Digits of UTR</label><input id="recUtr4" required inputmode="numeric" maxlength="4" placeholder="e.g. 5678" /></div>
+        </div>
+        <button id="recSubmitBtn" type="submit" style="width:100%;padding:11px;border-radius:11px;border:none;background:linear-gradient(135deg,#242933,#171b22);color:#f5db84;font-size:13.5px;font-weight:800;cursor:pointer">Find My Files</button>
+      </form>
+      <div id="recStatus" style="margin-top:10px;font-size:12.5px;font-weight:600"></div>
+      <div id="recResults"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // A. WhatsApp / Instagram / In-App WebView Escape Banner
+      const ua = navigator.userAgent || "";
+      const isInAppWebView = /WhatsApp|Instagram|FBAN|FBAV|FB_IAB|Snapchat|LinkedInApp|MicroMessenger|Line\/|;\s*wv\)/i.test(ua);
+      const isAndroid = /Android/i.test(ua);
+      const isIOS = /iPhone|iPad|iPod/i.test(ua);
+      const forceBannerTest = new URLSearchParams(window.location.search).get("wv") === "1";
+
+      if ((isInAppWebView || forceBannerTest) && !document.getElementById("wvEscapeBanner")) {
+        const browserName = isIOS ? "Safari" : "Chrome";
+        const bar = document.createElement("div");
+        bar.id = "wvEscapeBanner";
+        bar.className = "wv-banner";
+        const chromeIntent = "intent://" + window.location.host + window.location.pathname + window.location.search + "#Intent;scheme=" + window.location.protocol.replace(":", "") + ";package=com.android.chrome;end";
+        bar.innerHTML =
+          "<div class=\"wv-banner-text\"><strong>In-App Browser Detected:</strong> Downloads &amp; QR save often fail here. Open in <strong>" + browserName + "</strong>" + (isIOS ? " (tap the Safari icon or copy link)." : ".") + "</div>" +
+          "<div class=\"wv-banner-actions\">" +
+            (isAndroid ? ("<a class=\"wv-btn\" href=\"" + chromeIntent + "\">Open in Chrome</a>") : "") +
+            "<button type=\"button\" id=\"wvCopyLinkBtn\" class=\"wv-btn " + (isAndroid ? "wv-btn-ghost" : "") + "\">Copy Link</button>" +
+            "<button type=\"button\" id=\"wvDismissBtn\" class=\"wv-close\" aria-label=\"Dismiss\">&times;</button>" +
+          "</div>";
+        document.body.insertBefore(bar, document.body.firstChild);
+
+        document.getElementById("wvCopyLinkBtn")?.addEventListener("click", async function () {
+          try {
+            await navigator.clipboard.writeText(window.location.href);
+            this.textContent = "Link Copied!";
+            setTimeout(() => { this.textContent = "Copy Link"; }, 2200);
+          } catch {
+            prompt("Copy this link and open in " + browserName + ":", window.location.href);
+          }
+        });
+        document.getElementById("wvDismissBtn")?.addEventListener("click", () => bar.remove());
+      }
+
+      // B. Top-Bar "Already Paid? Re-Download" Recovery Drawer
+      const topbar = document.querySelector(".topbar");
+      const recModal = document.getElementById("recoverModal");
+      const recUsn = document.getElementById("recUsn");
+      const recUtr4 = document.getElementById("recUtr4");
+      const recStatus = document.getElementById("recStatus");
+      const recResults = document.getElementById("recResults");
+
+      if (topbar && !document.getElementById("openRecoverBtn")) {
+        const btn = document.createElement("button");
+        btn.id = "openRecoverBtn";
+        btn.type = "button";
+        btn.className = "recover-top-btn";
+        btn.textContent = "Already Paid? Re-Download";
+        btn.addEventListener("click", () => {
+          const curUsn = (document.getElementById("usn")?.value || "").trim().toUpperCase();
+          if (curUsn && !recUsn.value) recUsn.value = curUsn;
+          recModal.classList.add("open");
+          (recUsn.value ? recUtr4 : recUsn).focus();
+        });
+        const actionsWrap = topbar.querySelector(".topbar-actions");
+        if (actionsWrap) {
+          actionsWrap.insertBefore(btn, actionsWrap.firstChild);
+        } else {
+          const adminLink = topbar.querySelector(".admin-link, .admin-btn, a[href=\"/admin\"]");
+          const wrap = document.createElement("div");
+          wrap.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap";
+          wrap.appendChild(btn);
+          if (adminLink && adminLink.parentElement === topbar) {
+            topbar.insertBefore(wrap, adminLink);
+            wrap.appendChild(adminLink);
+          } else {
+            topbar.appendChild(wrap);
+          }
+        }
+      }
+
+      document.getElementById("recCloseBtn")?.addEventListener("click", () => recModal.classList.remove("open"));
+      recModal?.addEventListener("click", (ev) => { if (ev.target === recModal) recModal.classList.remove("open"); });
+      document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") recModal?.classList.remove("open"); });
+
+      document.getElementById("recoverForm")?.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const usn = recUsn.value.trim().toUpperCase();
+        const utrLast4 = recUtr4.value.replace(/\D/g, "");
+        recStatus.textContent = "Searching unlocked files...";
+        recStatus.style.color = "#57606f";
+        recResults.innerHTML = "";
+        try {
+          const res = await fetch("/api/orders/recover", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ usn, utrLast4 })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) {
+            recStatus.textContent = data.error || "No matching unlocked orders found.";
+            recStatus.style.color = "#b91c1c";
+            return;
+          }
+          recStatus.textContent = "Found " + data.orders.length + " unlocked module(s) for " + (data.studentName || data.usn) + ":";
+          recStatus.style.color = "#15803d";
+          for (const ord of data.orders) {
+            const box = document.createElement("div");
+            box.className = "rec-order";
+            const dt = new Date(ord.createdAt).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+            const head = document.createElement("div");
+            head.innerHTML = "<strong>" + ord.moduleTitle + "</strong> <span style=\"font-size:11.5px;color:#647082\">&bull; " + dt + " &bull; UTR " + ord.utrMasked + "</span>";
+            box.appendChild(head);
+            for (const f of ord.files) {
+              const row = document.createElement("div");
+              row.className = "rec-file";
+              const info = document.createElement("div");
+              info.innerHTML = "<div style=\"font-size:12.5px;font-weight:700\">" + f.slotLabel + "</div><div style=\"font-size:11px;color:#647082;font-family:monospace\">" + f.filename + "</div>";
+              const btns = document.createElement("div");
+              btns.style.cssText = "display:flex;gap:6px;flex-wrap:wrap";
+              const aPdf = document.createElement("a");
+              aPdf.className = "rec-dl-pdf";
+              aPdf.href = f.downloadUrl;
+              aPdf.setAttribute("download", f.filename);
+              aPdf.textContent = "Download PDF";
+              btns.appendChild(aPdf);
+              if (f.sourceUrl) {
+                const aSrc = document.createElement("a");
+                aSrc.className = "rec-dl-src";
+                aSrc.href = f.sourceUrl;
+                aSrc.setAttribute("download", f.sourceFilename || "script.m");
+                aSrc.textContent = "Source (.m)";
+                btns.appendChild(aSrc);
+              }
+              row.appendChild(info);
+              row.appendChild(btns);
+              box.appendChild(row);
+            }
+            recResults.appendChild(box);
+          }
+        } catch {
+          recStatus.textContent = "Network error. Please retry.";
+          recStatus.style.color = "#b91c1c";
+        }
+      });
+
+      // C. Direct Module Deep-Links (?lab=lab-3-exercises or ?lab=ongoing)
+      const params = new URLSearchParams(window.location.search);
+      const labParam = (params.get("lab") || params.get("module") || "").trim().toLowerCase();
+      let deepLinkDone = false;
+
+      function normKey(s) {
+        return String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+      }
+
+      function applyDeepLink() {
+        if (!labParam || deepLinkDone) return;
+        if (typeof portalConfig === "undefined" || !portalConfig || !Array.isArray(portalConfig.modules) || !portalConfig.modules.length) return;
+        const grid = document.getElementById("modulesGrid");
+        if (!grid) return;
+        const cards = grid.querySelectorAll(".mod-card");
+        if (!cards.length) return;
+
+        const mods = portalConfig.modules;
+        let targetIdx = -1;
+        if (labParam === "ongoing" || labParam === "active" || labParam === "latest") {
+          targetIdx = mods.findIndex((m) => m.isOngoing && m.ready);
+        }
+        if (targetIdx === -1) {
+          targetIdx = mods.findIndex((m) => m.ready && (String(m.slug || "").toLowerCase() === labParam || String(m.id || "").toLowerCase() === labParam));
+        }
+        if (targetIdx === -1) {
+          const nk = normKey(labParam);
+          targetIdx = mods.findIndex((m) => m.ready && (normKey(m.slug) === nk || normKey(m.title).includes(nk)));
+        }
+
+        if (targetIdx !== -1 && cards[targetIdx]) {
+          deepLinkDone = true;
+          cards[targetIdx].click();
+          setTimeout(() => {
+            const tab2 = document.querySelector("#wizardStepper .wiz-tab[data-step=\"2\"]");
+            if (tab2) tab2.click();
+            else {
+              const btn1 = document.getElementById("wizStep1Next");
+              if (btn1) btn1.click();
+            }
+          }, 90);
+        }
+      }
+
+      if (labParam) {
+        const grid = document.getElementById("modulesGrid");
+        if (grid) {
+          new MutationObserver(() => setTimeout(applyDeepLink, 140)).observe(grid, { childList: true });
+        }
+        setTimeout(applyDeepLink, 650);
+        setTimeout(applyDeepLink, 1200);
+      }
+    })();
+  </script>
+  <!-- PORTAL_ACCESS_V4_END -->
 </body>
 </html>

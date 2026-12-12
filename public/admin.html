@@ -1435,7 +1435,7 @@
       function renderStudentsTable() {
         if (!sBody) return;
         const q = (sInput?.value || "").trim().toLowerCase();
-        const list = cachedStudents.filter((s) => {
+        const list = [...cachedStudents].sort((a, b) => new Date(b.lastSeen || 0).getTime() - new Date(a.lastSeen || 0).getTime()).filter((s) => {
           if (!q) return true;
           return (s.usn + " " + s.studentName + " " + (s.classLabel || "") + " " + (s.ips || []).join(" ")).toLowerCase().includes(q);
         });
@@ -1641,5 +1641,333 @@
     })();
   </script>
   <!-- ADMIN_SOURCE_M_END -->
+
+  <!-- ADMIN_V3_FEATURES_START -->
+  <style>
+    .fv-box {
+      margin-top: 7px;
+      padding: 7px 9px;
+      border-radius: 9px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      align-items: center;
+      font-size: 11.5px;
+    }
+    .fv-box label { display: inline-flex; align-items: center; gap: 3px; margin: 0; color: var(--gunmetal); font-weight: 600; cursor: pointer; }
+    .fv-box input[type="checkbox"] { width: auto; margin: 0; }
+    .fv-box select { width: auto; padding: 3px 6px; font-size: 11px; border-radius: 6px; }
+  </style>
+  <script>
+    (function () {
+      let cachedBadges = {};
+
+      function ensureOngoingCard() {
+        const modTab = document.getElementById("tab-modules");
+        if (!modTab || document.getElementById("ongoingBadgesCard")) return;
+        const card = document.createElement("div");
+        card.className = "card";
+        card.id = "ongoingBadgesCard";
+        card.innerHTML =
+          "<h2>Ongoing Tag / Highlight Badge (Per Module)</h2>" +
+          "<p style=\"margin:0 0 10px;font-size:12.5px;color:var(--muted)\">Mark any module as <strong>ONGOING</strong> so students spot the active lab immediately on Tab 1.</p>" +
+          "<div class=\"table-wrap\"><table><thead><tr><th>Module</th><th>Ongoing Tag</th><th>Badge Label</th><th>Save</th></tr></thead><tbody id=\"ongoingTableBody\"></tbody></table></div>";
+        modTab.appendChild(card);
+      }
+
+      async function syncOngoingCard() {
+        ensureOngoingCard();
+        const tbody = document.getElementById("ongoingTableBody");
+        if (!tbody || typeof cachedModules === "undefined" || !cachedModules.length) return;
+        try {
+          const data = await api("/api/admin/module-badges");
+          if (data && data.ok) cachedBadges = data.badges || {};
+        } catch { return; }
+
+        tbody.innerHTML = "";
+        for (const m of cachedModules) {
+          const b = cachedBadges[m.id] || { isOngoing: false, label: "ONGOING" };
+          const tr = document.createElement("tr");
+          tr.innerHTML =
+            "<td><strong>" + m.title + "</strong></td>" +
+            "<td><label style=\"display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer\"><input type=\"checkbox\" class=\"og-chk\" style=\"width:auto\" " + (b.isOngoing ? "checked" : "") + " /> Show Tag</label></td>" +
+            "<td><input type=\"text\" class=\"og-lbl\" value=\"" + String(b.label || "ONGOING").replace(/"/g, "&quot;") + "\" style=\"max-width:150px\" /></td>" +
+            "<td><button type=\"button\" class=\"btn btn-sm btn-gold og-save\">Save</button> <span class=\"og-msg\" style=\"font-size:11.5px;font-weight:600;margin-left:5px\"></span></td>";
+          const chk = tr.querySelector(".og-chk");
+          const lbl = tr.querySelector(".og-lbl");
+          const btn = tr.querySelector(".og-save");
+          const msg = tr.querySelector(".og-msg");
+          const saveFn = async () => {
+            msg.textContent = "Saving...";
+            const res = await api("/api/admin/modules/" + m.id + "/badge", {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ isOngoing: chk.checked, label: lbl.value.trim() || "ONGOING" })
+            });
+            if (res && res.ok) {
+              cachedBadges[m.id] = res.badge;
+              msg.textContent = chk.checked ? "Tag ON" : "Tag OFF";
+              msg.style.color = chk.checked ? "var(--success)" : "var(--muted)";
+            } else {
+              msg.textContent = "Error";
+              msg.style.color = "var(--danger)";
+            }
+          };
+          btn.addEventListener("click", saveFn);
+          chk.addEventListener("change", saveFn);
+          tbody.appendChild(tr);
+        }
+      }
+
+      function findTemplateMeta(tplId) {
+        if (typeof cachedModules === "undefined") return null;
+        for (const m of cachedModules) {
+          const hit = (m.templates || []).find((t) => t.id === tplId);
+          if (hit) return { mod: m, tpl: hit };
+        }
+        return null;
+      }
+
+      function decorateFieldVisibility() {
+        const poolWrap = document.getElementById("pdfPoolsContainer");
+        if (!poolWrap) return;
+        const links = poolWrap.querySelectorAll("a[href*=\"/api/admin/templates/\"][href*=\"/preview\"]");
+        links.forEach((a) => {
+          const m = (a.getAttribute("href") || "").match(/\/api\/admin\/templates\/([^/]+)\/preview/);
+          if (!m) return;
+          const tplId = m[1];
+          const info = findTemplateMeta(tplId);
+          if (!info) return;
+          const row = a.closest("tr");
+          const nameCell = row ? row.children[1] : null;
+          if (!nameCell) return;
+          const old = nameCell.querySelector(".fv-box");
+          if (old) old.remove();
+
+          const cfg = (info.tpl.stampConfig && typeof info.tpl.stampConfig === "object") ? info.tpl.stampConfig : {};
+          const box = document.createElement("div");
+          box.className = "fv-box";
+          box.innerHTML =
+            "<span style=\"font-weight:700;color:var(--muted)\">Visible Fields:</span>" +
+            "<label><input type=\"checkbox\" data-f=\"showName\" " + (cfg.showName !== false ? "checked" : "") + " /> Name</label>" +
+            "<label><input type=\"checkbox\" data-f=\"showUsn\" " + (cfg.showUsn !== false ? "checked" : "") + " /> USN</label>" +
+            "<label><input type=\"checkbox\" data-f=\"showBranch\" " + (cfg.showBranch !== false ? "checked" : "") + " /> Branch/Class</label>" +
+            "<label><input type=\"checkbox\" data-f=\"showSection\" " + (cfg.showSection !== false ? "checked" : "") + " /> Section</label>" +
+            "<label><input type=\"checkbox\" data-f=\"showDate\" " + (cfg.showDate !== false ? "checked" : "") + " /> Date</label>" +
+            "<label><input type=\"checkbox\" data-f=\"showTime\" " + (cfg.showTime !== false ? "checked" : "") + " /> Time</label>" +
+            "<select data-f=\"branchLabel\"><option value=\"Branch\" " + (cfg.branchLabel !== "Class" ? "selected" : "") + ">Label: Branch</option><option value=\"Class\" " + (cfg.branchLabel === "Class" ? "selected" : "") + ">Label: Class</option></select>" +
+            "<select data-f=\"wipeMode\"><option value=\"full\" " + ((cfg.wipeMode || "full") === "full" ? "selected" : "") + ">Wipe: 6 lines (Full)</option><option value=\"auto\" " + (cfg.wipeMode === "auto" ? "selected" : "") + ">Wipe: Auto (Visible)</option><option value=\"4\" " + (cfg.wipeMode === "4" ? "selected" : "") + ">Wipe: 4 lines</option><option value=\"5\" " + (cfg.wipeMode === "5" ? "selected" : "") + ">Wipe: 5 lines</option></select>" +
+            "<button type=\"button\" class=\"btn btn-sm btn-gold fv-save\">Save PDF</button>" +
+            "<button type=\"button\" class=\"btn btn-sm btn-dark fv-all\">Apply to Module</button>" +
+            "<span class=\"fv-msg\" style=\"font-weight:700\"></span>";
+
+          const readBox = () => ({
+            showName: box.querySelector("[data-f=\"showName\"]").checked,
+            showUsn: box.querySelector("[data-f=\"showUsn\"]").checked,
+            showBranch: box.querySelector("[data-f=\"showBranch\"]").checked,
+            showSection: box.querySelector("[data-f=\"showSection\"]").checked,
+            showDate: box.querySelector("[data-f=\"showDate\"]").checked,
+            showTime: box.querySelector("[data-f=\"showTime\"]").checked,
+            branchLabel: box.querySelector("[data-f=\"branchLabel\"]").value,
+            wipeMode: box.querySelector("[data-f=\"wipeMode\"]").value
+          });
+
+          const msgEl = box.querySelector(".fv-msg");
+          box.querySelector(".fv-save").addEventListener("click", async () => {
+            msgEl.textContent = "Saving...";
+            const payload = readBox();
+            const res = await api("/api/admin/templates/" + tplId + "/fields", {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload)
+            });
+            if (res && res.ok) {
+              info.tpl.stampConfig = res.stampConfig;
+              msgEl.textContent = "Saved!";
+              msgEl.style.color = "var(--success)";
+              setTimeout(() => (msgEl.textContent = ""), 2200);
+            } else {
+              msgEl.textContent = "Failed";
+              msgEl.style.color = "var(--danger)";
+            }
+          });
+
+          box.querySelector(".fv-all").addEventListener("click", async () => {
+            msgEl.textContent = "Applying...";
+            const payload = readBox();
+            const res = await api("/api/admin/modules/" + info.mod.id + "/fields", {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload)
+            });
+            if (res && res.ok) {
+              for (const t of info.mod.templates) {
+                t.stampConfig = { ...(t.stampConfig || {}), ...payload };
+              }
+              decorateFieldVisibility();
+              alert("Applied field visibility to all " + res.updatedCount + " PDFs in " + info.mod.title + ".");
+            }
+          });
+
+          nameCell.appendChild(box);
+        });
+      }
+
+      const modTbody = document.getElementById("modulesTableBody");
+      if (modTbody) {
+        new MutationObserver(() => syncOngoingCard()).observe(modTbody, { childList: true });
+      }
+      const poolWrap = document.getElementById("pdfPoolsContainer");
+      if (poolWrap) {
+        let fvTimer = null;
+        new MutationObserver(() => {
+          clearTimeout(fvTimer);
+          fvTimer = setTimeout(decorateFieldVisibility, 160);
+        }).observe(poolWrap, { childList: true });
+      }
+      setTimeout(() => { syncOngoingCard(); decorateFieldVisibility(); }, 950);
+    })();
+  </script>
+  <!-- ADMIN_V3_FEATURES_END -->
+
+  <!-- ADMIN_MOD_EDIT_V4_START -->
+  <div id="editModModal" style="position:fixed;inset:0;background:rgba(15,23,42,0.62);backdrop-filter:blur(5px);display:none;align-items:center;justify-content:center;padding:16px;z-index:99999">
+    <div style="width:100%;max-width:460px;background:#ffffff;border-radius:16px;border:1px solid var(--border);padding:20px;box-shadow:0 24px 60px rgba(0,0,0,0.28)">
+      <h2 style="margin:0 0 12px">Edit Module Details</h2>
+      <input id="emId" type="hidden" />
+      <div style="margin-bottom:10px"><label>Module Name / Title</label><input id="emTitle" required /></div>
+      <div id="emSubWrap" style="margin-bottom:10px"><label>Subtitle (optional)</label><input id="emSubtitle" /></div>
+      <div style="margin-bottom:10px"><label>Description</label><input id="emDesc" /></div>
+      <div style="margin-bottom:10px">
+        <label>Deep-Link Slug (changing this changes the ?lab= link)</label>
+        <input id="emSlug" style="font-family:monospace" />
+      </div>
+      <div id="emMsg" style="font-size:12.5px;font-weight:600;margin-bottom:10px"></div>
+      <div class="row" style="justify-content:flex-end">
+        <button id="emCancelBtn" type="button" class="btn">Cancel</button>
+        <button id="emSaveBtn" type="button" class="btn btn-gold">Save Changes</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const modal = document.getElementById("editModModal");
+      const emId = document.getElementById("emId");
+      const emTitle = document.getElementById("emTitle");
+      const emSubtitle = document.getElementById("emSubtitle");
+      const emSubWrap = document.getElementById("emSubWrap");
+      const emDesc = document.getElementById("emDesc");
+      const emSlug = document.getElementById("emSlug");
+      const emMsg = document.getElementById("emMsg");
+
+      function openEditModal(mod) {
+        emId.value = mod.id;
+        emTitle.value = mod.title || "";
+        emDesc.value = mod.description || "";
+        emSlug.value = mod.slug || "";
+        if (Object.prototype.hasOwnProperty.call(mod, "subtitle")) {
+          emSubWrap.style.display = "block";
+          emSubtitle.value = mod.subtitle || "";
+        } else {
+          emSubWrap.style.display = "none";
+        }
+        emMsg.textContent = "";
+        modal.style.display = "flex";
+      }
+
+      document.getElementById("emCancelBtn")?.addEventListener("click", () => { modal.style.display = "none"; });
+      modal?.addEventListener("click", (ev) => { if (ev.target === modal) modal.style.display = "none"; });
+
+      document.getElementById("emSaveBtn")?.addEventListener("click", async () => {
+        const id = emId.value;
+        const title = emTitle.value.trim();
+        if (!title) { emMsg.textContent = "Module name cannot be empty."; emMsg.style.color = "var(--danger)"; return; }
+        const payload = { title, description: emDesc.value.trim(), slug: emSlug.value.trim() };
+        if (emSubWrap.style.display !== "none") payload.subtitle = emSubtitle.value.trim();
+        emMsg.textContent = "Saving..."; emMsg.style.color = "var(--muted)";
+        try {
+          const data = await api("/api/admin/modules/" + id, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          if (!data || !data.ok) throw new Error(data?.error || "Update failed (duplicate slug?)");
+          modal.style.display = "none";
+          if (typeof loadDashboard === "function") await loadDashboard();
+          else if (typeof loadAll === "function") await loadAll();
+          else location.reload();
+        } catch (err) {
+          emMsg.textContent = err.message || "Failed to save module.";
+          emMsg.style.color = "var(--danger)";
+        }
+      });
+
+      function copyTextWithFeedback(btn, text, origLabel) {
+        const done = () => { btn.textContent = "Copied!"; setTimeout(() => { btn.textContent = origLabel; }, 1800); };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(() => { prompt("Copy link:", text); });
+        } else {
+          prompt("Copy link:", text);
+        }
+      }
+
+      function decorateModuleRows() {
+        const tbody = document.getElementById("modulesTableBody");
+        if (!tbody || typeof cachedModules === "undefined") return;
+        const rows = tbody.querySelectorAll("tr");
+        rows.forEach((tr, idx) => {
+          const mod = cachedModules[idx];
+          if (!mod) return;
+          const firstCell = tr.children[0];
+          if (!firstCell || firstCell.querySelector(".mod-edit-bar")) return;
+          const bar = document.createElement("div");
+          bar.className = "mod-edit-bar";
+          bar.style.cssText = "margin-top:6px;display:flex;gap:5px;flex-wrap:wrap;align-items:center";
+
+          const editBtn = document.createElement("button");
+          editBtn.type = "button";
+          editBtn.className = "btn btn-sm btn-dark";
+          editBtn.textContent = "Edit Name";
+          editBtn.addEventListener("click", () => openEditModal(mod));
+          bar.appendChild(editBtn);
+
+          const linkBtn = document.createElement("button");
+          linkBtn.type = "button";
+          linkBtn.className = "btn btn-sm";
+          linkBtn.textContent = "Copy ?lab Link";
+          linkBtn.title = window.location.origin + "/?lab=" + mod.slug;
+          linkBtn.addEventListener("click", () => copyTextWithFeedback(linkBtn, window.location.origin + "/?lab=" + encodeURIComponent(mod.slug), "Copy ?lab Link"));
+          bar.appendChild(linkBtn);
+
+          firstCell.appendChild(bar);
+        });
+
+        const ogCard = document.getElementById("ongoingBadgesCard");
+        if (ogCard && !document.getElementById("copyOngoingLinkBtn")) {
+          const h2 = ogCard.querySelector("h2");
+          if (h2) {
+            const b = document.createElement("button");
+            b.id = "copyOngoingLinkBtn";
+            b.type = "button";
+            b.className = "btn btn-sm btn-gold";
+            b.style.marginLeft = "10px";
+            b.textContent = "Copy ?lab=ongoing Link";
+            b.addEventListener("click", () => copyTextWithFeedback(b, window.location.origin + "/?lab=ongoing", "Copy ?lab=ongoing Link"));
+            h2.appendChild(b);
+          }
+        }
+      }
+
+      const tbody = document.getElementById("modulesTableBody");
+      if (tbody) {
+        new MutationObserver(() => setTimeout(decorateModuleRows, 40)).observe(tbody, { childList: true });
+      }
+      setTimeout(decorateModuleRows, 700);
+      setTimeout(decorateModuleRows, 1500);
+    })();
+  </script>
+  <!-- ADMIN_MOD_EDIT_V4_END -->
 </body>
 </html>

@@ -262,6 +262,37 @@ async function migrateStaleSeedDateTime() {
   } catch {}
 }
 
+async function getModuleBadgesMap() {
+  const row = await prisma.appSetting.findUnique({ where: { key: "module_badges" } });
+  if (!row || !row.value) return {};
+  try {
+    const parsed = JSON.parse(row.value);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function extractVisibleFieldsFromTemplates(templates = []) {
+  if (!templates.length) {
+    return { name: true, usn: true, branch: true, section: true, date: true, time: true, branchLabel: "Branch" };
+  }
+  const agg = { name: false, usn: false, branch: false, section: false, date: false, time: false, branchLabel: "Branch" };
+  let classCount = 0;
+  for (const t of templates) {
+    const c = (t && t.stampConfig && typeof t.stampConfig === "object") ? t.stampConfig : {};
+    if (c.showName !== false) agg.name = true;
+    if (c.showUsn !== false) agg.usn = true;
+    if (c.showBranch !== false) agg.branch = true;
+    if (c.showSection !== false) agg.section = true;
+    if (c.showDate !== false) agg.date = true;
+    if (c.showTime !== false) agg.time = true;
+    if (c.branchLabel === "Class") classCount += 1;
+  }
+  if (classCount > 0 && classCount >= templates.length / 2) agg.branchLabel = "Class";
+  return agg;
+}
+
 async function getSettingsMap() {
   const rows = await prisma.appSetting.findMany();
   const map = {};
@@ -359,7 +390,7 @@ app.get("/api/public/qr-download", async (_req, res) => {
 
 app.get("/api/public/config", async (_req, res) => {
   try {
-    const [settings, modules] = await Promise.all([
+    const [settings, modules, moduleBadges] = await Promise.all([
       getSettingsMap(),
       prisma.module.findMany({
         where: { isActive: true },
@@ -367,10 +398,12 @@ app.get("/api/public/config", async (_req, res) => {
         include: {
           templates: {
             where: { isActive: true },
-            select: { id: true, slotIndex: true }
+            select: { id: true, slotIndex: true, stampConfig: true }
           }
         }
       })
+    ,
+      getModuleBadgesMap()
     ]);
 
     const publicModules = modules.map((m) => {
@@ -380,6 +413,8 @@ app.get("/api/public/config", async (_req, res) => {
         if (slotCounts[t.slotIndex] !== undefined) slotCounts[t.slotIndex] += 1;
       }
       const ready = Object.values(slotCounts).every((c) => c > 0);
+      const badge = moduleBadges[m.id] || {};
+      const visibleFields = extractVisibleFieldsFromTemplates(m.templates);
       return {
         id: m.id,
         slug: m.slug,
@@ -394,6 +429,9 @@ app.get("/api/public/config", async (_req, res) => {
         slotLabels: Array.isArray(m.slotLabels) ? m.slotLabels : ["PDF File"],
         slotCounts,
         totalVariants: m.templates.length,
+        isOngoing: Boolean(badge.isOngoing),
+        badgeLabel: String(badge.label || "ONGOING"),
+        visibleFields,
         ready
       };
     });
@@ -427,8 +465,8 @@ app.post("/api/orders/unlock", async (req, res) => {
     const usn = String(req.body?.usn || "").trim().toUpperCase();
     const branch = String(req.body?.branch || "").trim();
     const section = String(req.body?.section || "").trim().toUpperCase();
-    const labDate = String(req.body?.labDate || "").trim();
-    const labTime = String(req.body?.labTime || "").trim();
+    const labDate = String(req.body?.labDate || "").trim() || "-";
+    const labTime = String(req.body?.labTime || "").trim() || "-";
     const moduleId = String(req.body?.moduleId || "").trim();
     const requestedMethod = String(req.body?.method || "").trim().toUpperCase();
     const rawUtr = String(req.body?.utrNumber || "").replace(/\D/g, "");
@@ -1036,7 +1074,15 @@ app.post("/api/admin/modules", requireAdmin, async (req, res) => {
 app.patch("/api/admin/modules/:id", requireAdmin, async (req, res) => {
   try {
     const data = {};
-    if (req.body?.title !== undefined) data.title = String(req.body.title).trim();
+    if (req.body?.title !== undefined) {
+      const cleanTitle = String(req.body.title).trim();
+      if (!cleanTitle) return res.status(400).json({ ok: false, error: "Module name cannot be empty." });
+      data.title = cleanTitle;
+    }
+    if (req.body?.slug !== undefined) {
+      const cleanSlug = String(req.body.slug).trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+      if (cleanSlug) data.slug = cleanSlug;
+    }
     if (req.body?.subtitle !== undefined) data.subtitle = String(req.body.subtitle).trim();
     if (req.body?.description !== undefined) data.description = String(req.body.description).trim();
     if (req.body?.noticeText !== undefined) data.noticeText = String(req.body.noticeText).trim();
@@ -1348,7 +1394,7 @@ app.get("/api/admin/students", requireAdmin, async (_req, res) => {
     for (const l of ipLogs) {
       add(l.usn, l.student_name, l.class_label, l.ip_address, l.created_at);
     }
-    const students = [...map.values()].map((s) => ({ ...s, ips: [...s.ips] })).sort((a, b) => a.usn.localeCompare(b.usn));
+    const students = [...map.values()].map((s) => ({ ...s, ips: [...s.ips] })).sort((a, b) => new Date(b.lastSeen || 0).getTime() - new Date(a.lastSeen || 0).getTime());
     res.json({ ok: true, students });
   } catch {
     res.status(500).json({ ok: false, error: "Failed to load student directory." });
@@ -1694,6 +1740,179 @@ app.delete("/api/admin/templates/:id/source", requireAdmin, async (req, res) => 
     res.json({ ok: true });
   } catch {
     res.status(500).json({ ok: false, error: "Failed to remove .m file." });
+  }
+});
+
+app.get("/api/admin/module-badges", requireAdmin, async (_req, res) => {
+  try {
+    res.json({ ok: true, badges: await getModuleBadgesMap() });
+  } catch {
+    res.status(500).json({ ok: false, error: "Failed to load module badges." });
+  }
+});
+
+app.put("/api/admin/modules/:id/badge", requireAdmin, async (req, res) => {
+  try {
+    const mod = await prisma.module.findUnique({ where: { id: req.params.id }, select: { id: true } });
+    if (!mod) return res.status(404).json({ ok: false, error: "Module not found." });
+    const all = await getModuleBadgesMap();
+    const isOngoing = Boolean(req.body?.isOngoing);
+    const label = String(req.body?.label || "ONGOING").trim().slice(0, 24) || "ONGOING";
+    all[mod.id] = { isOngoing, label };
+    await prisma.appSetting.upsert({
+      where: { key: "module_badges" },
+      update: { value: JSON.stringify(all) },
+      create: { key: "module_badges", value: JSON.stringify(all) }
+    });
+    res.json({ ok: true, badge: all[mod.id] });
+  } catch {
+    res.status(500).json({ ok: false, error: "Failed to save ongoing badge." });
+  }
+});
+
+app.put("/api/admin/templates/:id/fields", requireAdmin, async (req, res) => {
+  try {
+    const tpl = await prisma.pdfTemplate.findUnique({ where: { id: req.params.id }, select: { id: true, stampConfig: true } });
+    if (!tpl) return res.status(404).json({ ok: false, error: "PDF template not found." });
+    const prev = (tpl.stampConfig && typeof tpl.stampConfig === "object") ? tpl.stampConfig : {};
+    const next = {
+      ...prev,
+      showName: req.body?.showName !== false,
+      showUsn: req.body?.showUsn !== false,
+      showBranch: req.body?.showBranch !== false,
+      showSection: req.body?.showSection !== false,
+      showDate: req.body?.showDate !== false,
+      showTime: req.body?.showTime !== false,
+      branchLabel: req.body?.branchLabel === "Class" ? "Class" : "Branch",
+      wipeMode: ["full", "auto", "4", "5", "6"].includes(String(req.body?.wipeMode || "")) ? String(req.body.wipeMode) : "full"
+    };
+    await prisma.pdfTemplate.update({ where: { id: tpl.id }, data: { stampConfig: next } });
+    res.json({ ok: true, stampConfig: next });
+  } catch {
+    res.status(500).json({ ok: false, error: "Failed to update PDF field visibility." });
+  }
+});
+
+app.put("/api/admin/modules/:id/fields", requireAdmin, async (req, res) => {
+  try {
+    const tpls = await prisma.pdfTemplate.findMany({ where: { moduleId: req.params.id }, select: { id: true, stampConfig: true } });
+    for (const tpl of tpls) {
+      const prev = (tpl.stampConfig && typeof tpl.stampConfig === "object") ? tpl.stampConfig : {};
+      const next = {
+        ...prev,
+        showName: req.body?.showName !== false,
+        showUsn: req.body?.showUsn !== false,
+        showBranch: req.body?.showBranch !== false,
+        showSection: req.body?.showSection !== false,
+        showDate: req.body?.showDate !== false,
+        showTime: req.body?.showTime !== false,
+        branchLabel: req.body?.branchLabel === "Class" ? "Class" : "Branch",
+        wipeMode: ["full", "auto", "4", "5", "6"].includes(String(req.body?.wipeMode || "")) ? String(req.body.wipeMode) : "full"
+      };
+      await prisma.pdfTemplate.update({ where: { id: tpl.id }, data: { stampConfig: next } });
+    }
+    res.json({ ok: true, updatedCount: tpls.length });
+  } catch {
+    res.status(500).json({ ok: false, error: "Failed to apply field visibility to module." });
+  }
+});
+
+const recoverAttempts = new Map();
+function checkRecoverRateLimit(key) {
+  const now = Date.now();
+  const windowMs = 15 * 60 * 1000;
+  const rec = recoverAttempts.get(key);
+  if (!rec || now - rec.firstAt > windowMs) {
+    return { blocked: false };
+  }
+  if (rec.fails >= 8) {
+    const mins = Math.max(1, Math.ceil((windowMs - (now - rec.firstAt)) / 60000));
+    return { blocked: true, mins };
+  }
+  return { blocked: false };
+}
+function recordRecoverFail(key) {
+  const now = Date.now();
+  const windowMs = 15 * 60 * 1000;
+  const rec = recoverAttempts.get(key);
+  if (!rec || now - rec.firstAt > windowMs) {
+    recoverAttempts.set(key, { fails: 1, firstAt: now });
+  } else {
+    rec.fails += 1;
+  }
+}
+
+app.post("/api/orders/recover", async (req, res) => {
+  try {
+    const usn = String(req.body?.usn || "").trim().toUpperCase();
+    const last4 = String(req.body?.utrLast4 || "").replace(/\D/g, "");
+    if (!/^[A-Z0-9]{5,20}$/.test(usn)) {
+      return res.status(400).json({ ok: false, error: "Enter a valid alphanumeric USN." });
+    }
+    if (!/^\d{4}$/.test(last4)) {
+      return res.status(400).json({ ok: false, error: "Enter the exact last 4 digits of your 12-digit UTR." });
+    }
+
+    const ip = String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "").split(",")[0].trim().replace(/^::ffff:/i, "") || "unknown";
+    const ipKey = "ip:" + ip;
+    const usnKey = "usn:" + usn;
+    const limIp = checkRecoverRateLimit(ipKey);
+    const limUsn = checkRecoverRateLimit(usnKey);
+    if (limIp.blocked || limUsn.blocked) {
+      const waitMins = Math.max(limIp.mins || 0, limUsn.mins || 0, 1);
+      return res.status(429).json({ ok: false, error: "Too many failed attempts. Try again in " + waitMins + " min." });
+    }
+
+    const orders = await prisma.downloadOrder.findMany({
+      where: { usn, utrStatus: { not: "FLAGGED" } },
+      orderBy: { createdAt: "desc" },
+      include: {
+        items: { orderBy: { slotIndex: "asc" } },
+        module: { select: { title: true, slotLabels: true } }
+      }
+    });
+
+    const matchedPaid = orders.some((o) => /^\d{12}$/.test(String(o.utrNumber || "")) && String(o.utrNumber).endsWith(last4));
+    if (!matchedPaid) {
+      recordRecoverFail(ipKey);
+      recordRecoverFail(usnKey);
+      return res.status(404).json({ ok: false, error: "No unlocked orders matched that USN + last 4 UTR digits." });
+    }
+
+    recoverAttempts.delete(usnKey);
+    const allTplIds = orders.flatMap((o) => o.items.map((i) => i.templateId));
+    const srcMetaMap = await getTemplateSourceMetaMap(prisma, allTplIds);
+
+    const seenModules = new Set();
+    const unlockedOrders = [];
+    for (const ord of orders) {
+      const modKey = ord.moduleId || ord.id;
+      if (seenModules.has(modKey)) continue;
+      seenModules.add(modKey);
+      const slotLabels = Array.isArray(ord.module?.slotLabels) ? ord.module.slotLabels : [];
+      const files = ord.items.map((item) => {
+        const meta = srcMetaMap.get(item.templateId);
+        return {
+          itemId: item.id,
+          slotLabel: slotLabels[item.slotIndex - 1] || ("File " + item.slotIndex),
+          filename: item.generatedFilename,
+          downloadUrl: "/api/download/" + ord.orderToken + "/" + item.id,
+          sourceUrl: meta ? ("/api/download-source/" + ord.orderToken + "/" + item.id) : null,
+          sourceFilename: meta ? makeMatlabSafeFilename(item.generatedFilename, ord.usn) : null
+        };
+      });
+      unlockedOrders.push({
+        orderId: ord.id,
+        moduleTitle: ord.module?.title || ord.moduleTitle,
+        createdAt: ord.createdAt,
+        utrMasked: /^\d{12}$/.test(String(ord.utrNumber || "")) ? ("********" + String(ord.utrNumber).slice(-4)) : (ord.utrNumber || "FREE"),
+        files
+      });
+    }
+
+    res.json({ ok: true, studentName: orders[0]?.studentName || "", usn, orders: unlockedOrders });
+  } catch {
+    res.status(500).json({ ok: false, error: "Recovery lookup failed. Please retry." });
   }
 });
 
