@@ -37,6 +37,7 @@ export function personalizeMatlabSource(rawSource, details) {
     name: { label: "Name", value: clean(details.studentName) },
     usn: { label: "USN", value: clean(details.usn).toUpperCase() },
     branch: { label: "Branch", value: clean(details.branch) },
+    class: { label: "Class", value: clean(details.branch) },
     section: { label: "Section", value: clean(details.section).toUpperCase() },
     date: { label: "Date", value: clean(details.labDate) },
     time: { label: "Time", value: clean(details.labTime) }
@@ -45,7 +46,7 @@ export function personalizeMatlabSource(rawSource, details) {
   const lines = String(rawSource || "").split(/\r?\n/);
   const updated = lines.map((line, idx) => {
     if (idx >= 15) return line;
-    const m = line.match(/^(\s*%\[text\]\s*|\s*%\s*)(Name|USN|Branch|Section|Date|Time)\s*:.*$/i);
+    const m = line.match(/^(\s*%\[text\]\s*|\s*%\s*)(Name|USN|Branch|Class|Section|Date|Time)\s*:.*$/i);
     if (!m) return line;
     const prefix = m[1];
     const key = m[2].toLowerCase();
