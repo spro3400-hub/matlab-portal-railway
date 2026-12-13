@@ -3055,9 +3055,9 @@ html[data-theme="dark"] .sp-dark-tab[aria-selected="true"] {
         if (!txt) return;
         if (/^₹\s*\d+/i.test(txt)) {
           el.classList.add("sp-price-keep");
-        } else if (/variant\(s\)\s*live/i.test(txt) && !el.closest(".ongoing-pill,.deadline-pill")) {
+        } else if (/^\d+\s+variant\(s\)\s+live$/i.test(txt) && !el.closest(".ongoing-pill,.deadline-pill")) {
           el.classList.add("sp-dark-chip-green");
-        } else if (/random pdf|set of \d+ pdf/i.test(txt)) {
+        } else if (/^(1\s+random\s+pdf|set\s+of\s+\d+\s+pdfs?)$/i.test(txt)) {
           el.classList.add("sp-dark-chip");
         }
       });
@@ -3104,5 +3104,289 @@ html[data-theme="dark"] .sp-dark-tab[aria-selected="true"] {
 })();
 </script>
 <!-- SP_UI_POLISH_END -->
+<!-- SP_MOBILE_FIX_START -->
+<style id="sp-mobile-fix-css">
+/* 1. Stop horizontal overflow & fix iOS Safari WebKit layer bleed */
+html, body {
+  overflow-x: clip !important;
+  max-width: 100vw !important;
+}
+#sp-live-bg {
+  z-index: 0 !important;
+}
+#sp-math-rain {
+  z-index: 1 !important;
+}
+body > *:not(#sp-live-bg):not(#sp-math-rain):not(#sp-theme-toggle):not(#sp-tick-overlay):not(script):not(style) {
+  position: relative;
+  z-index: 2;
+}
+.sp-formula {
+  color: rgba(15, 23, 42, 0.085) !important;
+}
+html[data-theme="dark"] .sp-formula {
+  color: rgba(248, 250, 252, 0.09) !important;
+}
+
+/* 2. Dark-Mode polish for Header, Admin Button, SP Signature Box & All 3 Step Tabs */
+html[data-theme="dark"] .sp-hdr-box {
+  background: rgba(15, 20, 32, 0.88) !important;
+  border: 1px solid rgba(148, 163, 184, 0.16) !important;
+  border-radius: 18px !important;
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .sp-hdr-action-btn {
+  background: rgba(30, 41, 59, 0.92) !important;
+  color: #f1f5f9 !important;
+  border: 1px solid rgba(148, 163, 184, 0.28) !important;
+}
+html[data-theme="dark"] .sp-hdr-action-btn:hover {
+  background: rgba(51, 65, 85, 0.96) !important;
+}
+html[data-theme="dark"] .sp-sig-box {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(245, 196, 81, 0.28) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35) !important;
+}
+html[data-theme="dark"] .sp-sig-box img {
+  filter: invert(1) brightness(1.25) contrast(1.15) !important;
+  mix-blend-mode: screen !important;
+  background: transparent !important;
+}
+html[data-theme="dark"] .sp-sig-box svg {
+  filter: none !important;
+  mix-blend-mode: normal !important;
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .sp-sig-box svg path,
+html[data-theme="dark"] .sp-sig-box svg line,
+html[data-theme="dark"] .sp-sig-box svg polyline,
+html[data-theme="dark"] .sp-sig-box svg circle {
+  stroke: #f8fafc !important;
+}
+
+html[data-theme="dark"] .sp-step-tab-any {
+  background: rgba(20, 26, 40, 0.92) !important;
+  border: 1.5px solid rgba(148, 163, 184, 0.22) !important;
+  color: #cbd5e1 !important;
+  opacity: 1 !important;
+}
+html[data-theme="dark"] .sp-step-tab-any.active,
+html[data-theme="dark"] .sp-step-tab-any.is-active,
+html[data-theme="dark"] .sp-step-tab-any.current,
+html[data-theme="dark"] .sp-step-tab-any[aria-current="step"],
+html[data-theme="dark"] .sp-step-tab-any[aria-selected="true"] {
+  background: rgba(245, 196, 81, 0.14) !important;
+  border-color: #f5c451 !important;
+  color: #fef3c7 !important;
+}
+html[data-theme="dark"] .sp-step-tab-any .sp-step-num {
+  background: rgba(148, 163, 184, 0.22) !important;
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .sp-step-tab-any.active .sp-step-num,
+html[data-theme="dark"] .sp-step-tab-any.is-active .sp-step-num {
+  background: #d4a017 !important;
+  color: #0f172a !important;
+}
+
+.mod-card .sp-clean-sub {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+}
+
+/* 3. Spacious 2-Row Mobile Header & Balanced 3-Column Step Bar (<= 680px) */
+@media (max-width: 680px) {
+  .sp-hdr-box {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 12px !important;
+    padding: 14px !important;
+    border-radius: 18px !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+  }
+  .sp-hdr-brand {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 12px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .sp-hdr-brand > div {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
+  .sp-sig-box {
+    width: 52px !important;
+    height: 52px !important;
+    min-width: 52px !important;
+    flex: 0 0 52px !important;
+    border-radius: 14px !important;
+    padding: 6px !important;
+    box-sizing: border-box !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  .sp-sig-box img,
+  .sp-sig-box svg {
+    max-width: 100% !important;
+    max-height: 100% !important;
+    width: auto !important;
+    height: auto !important;
+  }
+  #portalTitle {
+    font-size: 20px !important;
+    line-height: 1.2 !important;
+    margin: 0 0 3px 0 !important;
+    white-space: normal !important;
+  }
+  #portalSubtitle {
+    font-size: 12.5px !important;
+    line-height: 1.38 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    white-space: normal !important;
+  }
+  .sp-hdr-actions {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+  .sp-hdr-actions > a,
+  .sp-hdr-actions > button {
+    min-height: 38px !important;
+    padding: 8px 12px !important;
+    font-size: 12.5px !important;
+    border-radius: 12px !important;
+    white-space: nowrap !important;
+    box-sizing: border-box !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  .sp-hdr-actions > :first-child {
+    flex: 1 1 auto !important;
+  }
+  .sp-hdr-actions > :last-child {
+    flex: 0 0 auto !important;
+  }
+  .sp-step-bar-wrap {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+  .sp-step-tab-any {
+    padding: 9px 6px !important;
+    font-size: 12.5px !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    white-space: nowrap !important;
+    min-width: 0 !important;
+  }
+}
+</style>
+<script>
+(function(){
+  function fixTopAndTabs() {
+    var titleEl = document.getElementById("portalTitle");
+    if (titleEl) {
+      var hdr = titleEl.closest("header, .topbar, .hero, .header, .top-bar") || titleEl.parentElement.parentElement;
+      if (hdr && hdr !== document.body) {
+        hdr.classList.add("sp-hdr-box");
+
+        var brand = titleEl.parentElement;
+        if (brand && brand.parentElement && brand.parentElement !== hdr && brand.parentElement.querySelector("img, svg")) {
+          brand = brand.parentElement;
+        }
+        if (brand && brand !== hdr) brand.classList.add("sp-hdr-brand");
+
+        var sigMedia = hdr.querySelector("img:not([src*='qr' i]), svg");
+        if (sigMedia) {
+          var sigBox = sigMedia.parentElement;
+          if (sigBox && sigBox !== hdr && sigBox !== brand && sigBox.querySelectorAll("button, a").length === 0) {
+            sigBox.classList.add("sp-sig-box");
+          } else {
+            sigMedia.classList.add("sp-sig-box");
+          }
+        }
+
+        var hdrBtns = Array.from(hdr.querySelectorAll("a, button")).filter(function(el) {
+          return !el.contains(titleEl);
+        });
+        if (hdrBtns.length) {
+          hdrBtns.forEach(function(b) {
+            var t = (b.textContent || "").trim();
+            if (/^admin$/i.test(t)) b.classList.add("sp-hdr-action-btn");
+          });
+          var actParent = hdrBtns[0].parentElement;
+          if (actParent && actParent !== hdr && hdrBtns.every(function(b) { return actParent.contains(b); })) {
+            actParent.classList.add("sp-hdr-actions");
+          } else if (hdrBtns.length >= 2 && !hdr.querySelector(".sp-hdr-actions")) {
+            var wrap = document.createElement("div");
+            wrap.className = "sp-hdr-actions";
+            hdrBtns.forEach(function(b) { wrap.appendChild(b); });
+            hdr.appendChild(wrap);
+          }
+        }
+      }
+    }
+
+    var stepCandidates = Array.from(document.querySelectorAll("button, div, a")).filter(function(el) {
+      if (el.closest(".mod-card, #sp-tick-overlay, header")) return false;
+      var txt = (el.textContent || "").replace(/\s+/g, " ").trim();
+      return /^1\s+Module$/i.test(txt) || /^2\s+Details$/i.test(txt) || /^3\s+Payment$/i.test(txt);
+    });
+    var leafSteps = stepCandidates.filter(function(el) {
+      return !stepCandidates.some(function(other) { return other !== el && el.contains(other); });
+    });
+    if (leafSteps.length >= 2) {
+      var bar = leafSteps[0].parentElement;
+      if (bar) bar.classList.add("sp-step-bar-wrap");
+      leafSteps.forEach(function(tab) {
+        tab.classList.add("sp-step-tab-any");
+        var firstSpan = tab.querySelector("span");
+        if (firstSpan && /^[123]$/.test((firstSpan.textContent || "").trim())) {
+          firstSpan.classList.add("sp-step-num");
+        }
+      });
+    }
+
+    document.querySelectorAll(".mod-card .sp-dark-chip").forEach(function(el) {
+      var txt = (el.textContent || "").trim();
+      if (!/^(1\s+random\s+pdf|set\s+of\s+\d+\s+pdfs?)$/i.test(txt)) {
+        el.classList.remove("sp-dark-chip");
+        el.classList.add("sp-clean-sub");
+      }
+    });
+  }
+
+  fixTopAndTabs();
+  setTimeout(fixTopAndTabs, 250);
+  setTimeout(fixTopAndTabs, 900);
+  if (typeof MutationObserver !== "undefined") {
+    var raf = null;
+    new MutationObserver(function() {
+      if (raf) return;
+      raf = requestAnimationFrame(function() {
+        raf = null;
+        fixTopAndTabs();
+      });
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+  }
+})();
+</script>
+<!-- SP_MOBILE_FIX_END -->
 </body>
 </html>
