@@ -419,6 +419,194 @@
     .portal-footer-logo { text-align:center; margin-top:22px; display:flex; flex-direction:column; align-items:center; gap:5px; font-size:11.5px; color:#647082; }
     .portal-footer-logo img { height:26px; width:auto; opacity:0.78; mix-blend-mode:multiply; }
   </style>
+<!-- SP_FX_HEAD_START -->
+<script>
+(function(){
+  var s = localStorage.getItem('portal_theme');
+  var t = s || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  document.documentElement.setAttribute('data-theme', t);
+})();
+</script>
+<style id="sp-fx-styles">
+:root {
+  --sp-blob-a: rgba(212, 160, 23, 0.16);
+  --sp-blob-b: rgba(56, 189, 248, 0.14);
+  --sp-blob-c: rgba(168, 85, 247, 0.11);
+  --sp-success: #10b981;
+}
+html[data-theme="dark"] {
+  --sp-blob-a: rgba(245, 196, 81, 0.15);
+  --sp-blob-b: rgba(56, 189, 248, 0.14);
+  --sp-blob-c: rgba(192, 132, 252, 0.13);
+  --sp-success: #34d399;
+  color-scheme: dark;
+}
+html[data-theme="dark"] body {
+  background-color: #090b10 !important;
+  color: #f1f5f9 !important;
+}
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .glass-card,
+html[data-theme="dark"] .modal-content,
+html[data-theme="dark"] .panel,
+html[data-theme="dark"] .drawer {
+  background: rgba(18, 22, 31, 0.78) !important;
+  color: #f1f5f9 !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea {
+  background-color: rgba(15, 23, 42, 0.85) !important;
+  color: #f8fafc !important;
+  border-color: rgba(148, 163, 184, 0.28) !important;
+}
+html[data-theme="dark"] img[src*="qr" i],
+html[data-theme="dark"] img[alt*="qr" i],
+html[data-theme="dark"] .qr-frame,
+html[data-theme="dark"] [id*="qr" i] canvas,
+html[data-theme="dark"] [id*="qr" i] img {
+  background: #ffffff !important;
+  padding: 12px !important;
+  border-radius: 14px !important;
+}
+#sp-live-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+#sp-live-bg .sp-orb {
+  position: absolute;
+  width: 56vmax;
+  height: 56vmax;
+  border-radius: 50%;
+  will-change: transform;
+}
+#sp-live-bg .sp-orb-1 {
+  top: -18vmax; left: -12vmax;
+  background: radial-gradient(circle, var(--sp-blob-a) 0%, transparent 68%);
+  animation: spDriftA 22s ease-in-out infinite alternate;
+}
+#sp-live-bg .sp-orb-2 {
+  top: 20vh; right: -18vmax;
+  background: radial-gradient(circle, var(--sp-blob-b) 0%, transparent 68%);
+  animation: spDriftB 26s ease-in-out infinite alternate;
+}
+#sp-live-bg .sp-orb-3 {
+  bottom: -22vmax; left: 22vw;
+  background: radial-gradient(circle, var(--sp-blob-c) 0%, transparent 68%);
+  animation: spDriftC 30s ease-in-out infinite alternate;
+}
+@keyframes spDriftA {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to   { transform: translate3d(8vw, 6vh, 0) scale(1.12); }
+}
+@keyframes spDriftB {
+  from { transform: translate3d(0, 0, 0) scale(1.05); }
+  to   { transform: translate3d(-7vw, -8vh, 0) scale(0.95); }
+}
+@keyframes spDriftC {
+  from { transform: translate3d(0, 0, 0) scale(0.95); }
+  to   { transform: translate3d(6vw, -7vh, 0) scale(1.1); }
+}
+#sp-theme-toggle {
+  position: fixed;
+  bottom: 18px;
+  right: 18px;
+  z-index: 9998;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  background: rgba(255, 255, 255, 0.85);
+  color: #0f172a;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  transition: transform 0.18s ease, background-color 0.25s ease;
+}
+#sp-theme-toggle:active { transform: scale(0.92); }
+html[data-theme="dark"] #sp-theme-toggle {
+  background: rgba(24, 29, 41, 0.88);
+  color: #f8fafc;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+#sp-tick-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  background: rgba(9, 11, 16, 0.42);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+#sp-tick-overlay.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+.sp-tick-card {
+  min-width: 240px;
+  padding: 26px 28px 22px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #0f172a;
+  text-align: center;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.22);
+  transform: translateY(10px) scale(0.94);
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+html[data-theme="dark"] .sp-tick-card {
+  background: rgba(18, 22, 31, 0.95);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+#sp-tick-overlay.is-open .sp-tick-card {
+  transform: translateY(0) scale(1);
+}
+.sp-tick-wrap {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 12px;
+  color: var(--sp-success);
+}
+.sp-tick-svg { width: 100%; height: 100%; transform: scale(0.82); opacity: 0; }
+.sp-tick-circle { stroke-dasharray: 152; stroke-dashoffset: 152; }
+.sp-tick-check { stroke-dasharray: 40; stroke-dashoffset: 40; }
+.sp-tick-pulse {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--sp-success);
+  opacity: 0;
+  transform: scale(0.85);
+}
+.sp-tick-wrap.is-active .sp-tick-svg { animation: spTickPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+.sp-tick-wrap.is-active .sp-tick-circle { animation: spDraw 0.48s cubic-bezier(0.65, 0, 0.35, 1) 0.08s forwards; }
+.sp-tick-wrap.is-active .sp-tick-check { animation: spDraw 0.32s cubic-bezier(0.65, 0, 0.35, 1) 0.42s forwards; }
+.sp-tick-wrap.is-active .sp-tick-pulse { animation: spPulse 0.7s ease-out 0.45s forwards; }
+.sp-tick-msg { font-weight: 600; font-size: 15px; margin: 0; }
+@keyframes spTickPop { to { transform: scale(1); opacity: 1; } }
+@keyframes spDraw { to { stroke-dashoffset: 0; } }
+@keyframes spPulse {
+  0% { transform: scale(0.9); opacity: 0.65; }
+  100% { transform: scale(1.42); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #sp-live-bg .sp-orb { animation: none; }
+}
+</style>
+<!-- SP_FX_HEAD_END -->
 </head>
 <body>
   <div class="wrap">
@@ -2292,5 +2480,140 @@
     })();
   </script>
   <!-- PORTAL_ACCESS_V4_END -->
+<!-- SP_FX_BODY_START -->
+<div id="sp-live-bg" aria-hidden="true">
+  <span class="sp-orb sp-orb-1"></span>
+  <span class="sp-orb sp-orb-2"></span>
+  <span class="sp-orb sp-orb-3"></span>
+</div>
+<button id="sp-theme-toggle" type="button" aria-label="Toggle light and dark theme" title="Toggle theme"></button>
+<div id="sp-tick-overlay" aria-live="polite">
+  <div class="sp-tick-card">
+    <div id="sp-tick-wrap" class="sp-tick-wrap">
+      <span class="sp-tick-pulse"></span>
+      <svg class="sp-tick-svg" viewBox="0 0 52 52" fill="none">
+        <circle class="sp-tick-circle" cx="26" cy="26" r="24" stroke="currentColor" stroke-width="3"></circle>
+        <path class="sp-tick-check" d="M15 27.2 L22.5 34.5 L37.5 18.5" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"></path>
+      </svg>
+    </div>
+    <p id="sp-tick-msg" class="sp-tick-msg">Payment Verified</p>
+  </div>
+</div>
+<script>
+(function(){
+  var root = document.documentElement;
+  var btn = document.getElementById('sp-theme-toggle');
+  function syncIcon() {
+    btn.textContent = root.getAttribute('data-theme') === 'dark' ? '☀' : '☾';
+  }
+  syncIcon();
+  btn.addEventListener('click', function(ev) {
+    var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    var apply = function() {
+      root.setAttribute('data-theme', next);
+      localStorage.setItem('portal_theme', next);
+      syncIcon();
+    };
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return apply();
+    var x = ev.clientX || innerWidth - 40;
+    var y = ev.clientY || innerHeight - 40;
+    var r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    var vt = document.startViewTransition(apply);
+    vt.ready.then(function() {
+      root.animate(
+        { clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + r + 'px at ' + x + 'px ' + y + 'px)'] },
+        { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' }
+      );
+    });
+  });
+  var overlay = document.getElementById('sp-tick-overlay');
+  var wrap = document.getElementById('sp-tick-wrap');
+  var msgEl = document.getElementById('sp-tick-msg');
+  var timer = null;
+  overlay.addEventListener('click', function() { overlay.classList.remove('is-open'); });
+  window.playSuccessTick = function(message, durationMs) {
+    msgEl.textContent = message || 'Payment Verified';
+    overlay.classList.add('is-open');
+    wrap.classList.remove('is-active');
+    void wrap.offsetWidth;
+    wrap.classList.add('is-active');
+    clearTimeout(timer);
+    timer = setTimeout(function() { overlay.classList.remove('is-open'); }, durationMs || 2200);
+  };
+})();
+</script>
+<!-- SP_FX_BODY_END -->
+<!-- SP_FX_HOOK_START -->
+<script>
+(function(){
+  if (window.__spFetchHooked || typeof window.fetch !== 'function') return;
+  window.__spFetchHooked = true;
+
+  var detectedRoutes = ["/api/orders/recover", "/api/orders/unlock"];
+  var fallbackRe = /\/(api\/)?[^?#]*(verify|utr|unlock|generate|checkout|order|bypass|claim|redeem|payment)/i;
+  var ignoreRe = /(\/admin\b|\.(js|css|png|jpg|jpeg|svg|webp|ico|woff2?)$)/i;
+  var lastTickAt = 0;
+
+  function fireTick(msg) {
+    var now = Date.now();
+    if (now - lastTickAt < 2500) return;
+    lastTickAt = now;
+    if (typeof window.playSuccessTick === 'function') {
+      window.playSuccessTick(msg || 'Payment Verified!', 2200);
+    }
+  }
+
+  function isTargetUrl(url, method) {
+    if (!url || ignoreRe.test(url)) return false;
+    var m = (method || 'GET').toUpperCase();
+    var matched = detectedRoutes.some(function(r) { return url.indexOf(r) !== -1; }) || fallbackRe.test(url);
+    if (!matched) return false;
+    if (m === 'POST' || m === 'PUT') return true;
+    return /(verify|status|check|unlock)/i.test(url);
+  }
+
+  var origFetch = window.fetch.bind(window);
+  window.fetch = function(input, init) {
+    var url = typeof input === 'string' ? input : (input && input.url) || '';
+    var method = (init && init.method) || (typeof input === 'object' && input && input.method) || 'GET';
+
+    return origFetch(input, init).then(function(res) {
+      try {
+        if (!res || !res.ok || !isTargetUrl(url, method)) return res;
+        var ct = (res.headers.get('content-type') || '').toLowerCase();
+
+        if (ct.indexOf('application/json') !== -1) {
+          res.clone().json().then(function(data) {
+            if (!data || typeof data !== 'object') return;
+            var st = String(data.status || '').toUpperCase();
+            if (data.error || data.success === false || data.ok === false || data.verified === false) return;
+            if (st === 'PENDING' || st === 'WAITING' || st === 'FAILED' || st === 'EXPIRED' || st === 'UNVERIFIED') return;
+            var looksVerified = (
+              data.verified === true ||
+              data.success === true ||
+              data.ok === true ||
+              st === 'VERIFIED' ||
+              st === 'TXN_SUCCESS' ||
+              st === 'COMPLETED' ||
+              st === 'PAID' ||
+              Boolean(data.downloadUrl || data.download_url || data.token || data.orderId || data.order_id || data.files || data.file)
+            );
+            if (looksVerified) {
+              fireTick(data.bypassed ? 'Access Unlocked!' : 'Payment Verified!');
+            }
+          }).catch(function(){});
+        } else if (
+          (method || 'GET').toUpperCase() === 'POST' &&
+          /(pdf|zip|octet-stream|matlab|text\/plain)/i.test(ct)
+        ) {
+          fireTick('Verified — Downloading!');
+        }
+      } catch (_) {}
+      return res;
+    });
+  };
+})();
+</script>
+<!-- SP_FX_HOOK_END -->
 </body>
 </html>

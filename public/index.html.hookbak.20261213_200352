@@ -1,0 +1,2547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/png" href="/assets/logo.png" />
+  <title>MATLAB Lab Portal</title>
+  <style>
+    :root {
+      --bg: #f4f5f8;
+      --surface: rgba(255, 255, 255, 0.84);
+      --surface-solid: #ffffff;
+      --gunmetal: #242933;
+      --gunmetal-2: #343b48;
+      --muted: #647082;
+      --gold: #c8a02e;
+      --gold-deep: #a47e18;
+      --gold-soft: rgba(200, 160, 46, 0.14);
+      --border: rgba(36, 41, 51, 0.11);
+      --danger: #b91c1c;
+      --success: #15803d;
+      --warn-bg: #fffbeb;
+      --warn-text: #92400e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      color: var(--gunmetal);
+      background:
+        radial-gradient(circle at 8% 8%, rgba(200, 160, 46, 0.16), transparent 34%),
+        radial-gradient(circle at 92% 88%, rgba(36, 41, 51, 0.11), transparent 38%),
+        var(--bg);
+      padding: 20px 14px 56px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; }
+
+    .webview-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: #1e232c;
+      color: #f8fafc;
+      border: 1px solid rgba(200, 160, 46, 0.55);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+    .webview-banner button {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: none;
+      background: var(--gold);
+      color: #1a1e26;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .brand { display: flex; align-items: center; gap: 11px; }
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(145deg, var(--gunmetal), #171b22);
+      border: 1px solid rgba(200, 160, 46, 0.55);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 6px 16px rgba(36, 41, 51, 0.16);
+      flex-shrink: 0;
+    }
+    .brand-title { font-weight: 800; font-size: 18px; letter-spacing: -0.02em; line-height: 1.15; }
+    .brand-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .admin-btn {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--gunmetal-2);
+      text-decoration: none;
+      padding: 7px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(8px);
+    }
+
+    .card {
+      background: var(--surface);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 22px;
+      box-shadow: 0 14px 38px rgba(36, 41, 51, 0.07);
+      margin-bottom: 16px;
+    }
+    .step-head {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin: 0 0 14px;
+    }
+    .step-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      background: var(--gunmetal);
+      color: #f3d778;
+      font-size: 12px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+    }
+    .step-head h2 { margin: 0; font-size: 15.5px; font-weight: 700; }
+
+    .modules-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+    }
+    .mod-card {
+      border: 1.5px solid var(--border);
+      border-radius: 15px;
+      padding: 15px;
+      background: var(--surface-solid);
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+      position: relative;
+    }
+    .mod-card:hover:not(.disabled) { transform: translateY(-1px); border-color: rgba(200, 160, 46, 0.65); }
+    .mod-card.selected {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 3px var(--gold-soft);
+    }
+    .mod-card.disabled { opacity: 0.56; cursor: not-allowed; }
+    .mod-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .mod-title { font-weight: 800; font-size: 15px; letter-spacing: -0.01em; }
+    .mod-sub { font-size: 11.5px; color: var(--gold-deep); font-weight: 700; margin-top: 2px; }
+    .price-pill {
+      background: linear-gradient(135deg, #d8b243, #a67f17);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .price-pill.free { background: linear-gradient(135deg, #16a34a, #15803d); }
+    .price-pill.donate { background: linear-gradient(135deg, var(--gunmetal), #181c24); color: #f3d778; }
+    .mod-desc {
+      margin: 8px 0 11px;
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.48;
+    }
+    .mod-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: #f1f3f7;
+      color: var(--gunmetal-2);
+    }
+    .tag.ready { background: #dcfce7; color: #166534; }
+    .tag.pending { background: #fef3c7; color: #92400e; }
+
+    .notice-box {
+      margin-top: 12px;
+      padding: 11px 13px;
+      border-radius: 11px;
+      background: var(--warn-bg);
+      border: 1px solid rgba(217, 119, 6, 0.35);
+      color: var(--warn-text);
+      font-size: 12.5px;
+      line-height: 1.45;
+      font-weight: 500;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 560px) { .form-grid { grid-template-columns: 1fr; } }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    input {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid #d1d6df;
+      border-radius: 10px;
+      font-size: 14px;
+      background: #ffffff;
+      color: var(--gunmetal);
+      transition: border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    input:focus {
+      outline: none;
+      border-color: var(--gold);
+      box-shadow: 0 0 0 3px var(--gold-soft);
+    }
+
+    .auth-box {
+      margin-top: 16px;
+      border: 1px solid rgba(200, 160, 46, 0.45);
+      background: linear-gradient(180deg, rgba(255, 253, 245, 0.96), rgba(255, 255, 255, 0.96));
+      border-radius: 15px;
+      padding: 16px;
+    }
+    .auth-tabs {
+      display: flex;
+      gap: 6px;
+      background: #eef0f4;
+      padding: 4px;
+      border-radius: 10px;
+      margin-bottom: 14px;
+    }
+    .auth-tab {
+      flex: 1;
+      border: none;
+      background: transparent;
+      padding: 8px 10px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .auth-tab.active {
+      background: var(--gunmetal);
+      color: #f3d778;
+    }
+    .pay-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .pay-amt { font-size: 22px; font-weight: 800; color: var(--gunmetal); }
+    .qr-box { text-align: center; margin: 10px 0 12px; }
+    .qr-box img {
+      width: 196px;
+      height: 196px;
+      object-fit: contain;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      padding: 6px;
+    }
+    .upi-row { display: flex; gap: 8px; margin-bottom: 14px; }
+    .btn-soft {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--gunmetal);
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      text-align: center;
+      cursor: pointer;
+    }
+    .utr-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .btn-primary {
+      width: 100%;
+      margin-top: 16px;
+      padding: 14px 16px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--gunmetal), #171b22);
+      color: #f5db84;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: 0.01em;
+    }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-gold {
+      width: 100%;
+      padding: 13px 16px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #d7b13f, #a67f17);
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-ghost {
+      width: 100%;
+      margin-top: 10px;
+      padding: 11px 14px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .status-msg {
+      margin-top: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      min-height: 18px;
+    }
+    .status-msg.err { color: var(--danger); }
+    .status-msg.ok { color: var(--success); }
+
+    .dl-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+    .dl-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 13px 14px;
+      border-radius: 13px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+    }
+    .dl-title { font-weight: 700; font-size: 14px; }
+    .dl-file { font-size: 12px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, monospace; }
+    .dl-cta {
+      padding: 9px 15px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #d7b13f, #a67f17);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .zip-cta {
+      display: block;
+      text-align: center;
+      margin-top: 10px;
+      padding: 11px 14px;
+      border-radius: 11px;
+      background: var(--gunmetal);
+      color: #f3d778;
+      font-size: 13.5px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    /* Donation Modal */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(18, 22, 29, 0.62);
+      backdrop-filter: blur(7px);
+      -webkit-backdrop-filter: blur(7px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 9999;
+    }
+    .modal-bg.open { display: flex; }
+    .modal-box {
+      width: 100%;
+      max-width: 390px;
+      background: #ffffff;
+      border: 1px solid rgba(200, 160, 46, 0.45);
+      border-radius: 22px;
+      padding: 24px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+    }
+    .modal-box h3 { margin: 0 0 10px; font-size: 19px; }
+    .modal-box p { margin: 0 0 18px; font-size: 13.5px; line-height: 1.52; color: var(--muted); }
+    .hidden { display: none !important; }
+  
+    .brand-logo-wrap { height:44px; padding:5px 11px; border-radius:12px; background:rgba(255,255,255,0.94); border:1px solid rgba(200,160,46,0.52); box-shadow:0 6px 18px rgba(36,41,51,0.1); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .brand-logo { height:32px; width:auto; display:block; object-fit:contain; mix-blend-mode:multiply; }
+    .topbar-actions { display:flex; align-items:center; gap:8px; flex-shrink:0; }
+    .qr-top-btn { font-size:12px; font-weight:700; color:#fff; padding:8px 12px; border-radius:9px; border:none; background:linear-gradient(135deg,#d7b13f,#a67f17); cursor:pointer; white-space:nowrap; }
+    .qr-direct-btn { width:100%; padding:11px 14px; margin-bottom:12px; border-radius:11px; border:1.5px solid rgba(200,160,46,0.65); background:linear-gradient(135deg,#242933,#171b22); color:#f5db84; font-size:13.5px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; }
+    #qrWrap { display:none !important; }
+    .qr-modal-bg { position:fixed; inset:0; background:rgba(18,22,29,0.66); backdrop-filter:blur(7px); -webkit-backdrop-filter:blur(7px); display:none; align-items:center; justify-content:center; padding:16px; z-index:99999; }
+    .qr-modal-bg.open { display:flex; }
+    .qr-modal-card { width:100%; max-width:380px; background:#fff; border:1px solid rgba(200,160,46,0.45); border-radius:22px; padding:24px; text-align:center; box-shadow:0 24px 60px rgba(0,0,0,0.28); color:#242933; }
+    .qr-modal-card h3 { margin:0 0 6px; font-size:19px; }
+    .qr-modal-card p { margin:0 0 14px; font-size:13px; color:#57606f; }
+    .qr-frame-dark { display:inline-block; padding:10px; border-radius:16px; background:#09090b; border:1.5px solid rgba(200,160,46,0.55); margin-bottom:14px; }
+    .qr-frame-dark img { width:244px; height:244px; object-fit:contain; display:block; border-radius:8px; }
+    .qr-modal-actions { display:flex; gap:8px; margin-bottom:10px; }
+    .qr-modal-actions button, .qr-modal-actions a { flex:1; padding:10px; border-radius:10px; border:1px solid rgba(36,41,51,0.14); background:#f8f9fb; color:#242933; font-size:13px; font-weight:600; text-decoration:none; cursor:pointer; }
+    .qr-save-btn { display:block; width:100%; padding:12px; border-radius:11px; background:linear-gradient(135deg,#d7b13f,#a67f17); color:#fff; font-size:14px; font-weight:700; text-decoration:none; margin-bottom:8px; }
+    .qr-close-btn { width:100%; padding:10px; border-radius:10px; border:1px solid rgba(36,41,51,0.14); background:transparent; color:#57606f; font-size:13px; font-weight:600; cursor:pointer; }
+    .portal-footer-logo { text-align:center; margin-top:22px; display:flex; flex-direction:column; align-items:center; gap:5px; font-size:11.5px; color:#647082; }
+    .portal-footer-logo img { height:26px; width:auto; opacity:0.78; mix-blend-mode:multiply; }
+  </style>
+<!-- SP_FX_HEAD_START -->
+<script>
+(function(){
+  var s = localStorage.getItem('portal_theme');
+  var t = s || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  document.documentElement.setAttribute('data-theme', t);
+})();
+</script>
+<style id="sp-fx-styles">
+:root {
+  --sp-blob-a: rgba(212, 160, 23, 0.16);
+  --sp-blob-b: rgba(56, 189, 248, 0.14);
+  --sp-blob-c: rgba(168, 85, 247, 0.11);
+  --sp-success: #10b981;
+}
+html[data-theme="dark"] {
+  --sp-blob-a: rgba(245, 196, 81, 0.15);
+  --sp-blob-b: rgba(56, 189, 248, 0.14);
+  --sp-blob-c: rgba(192, 132, 252, 0.13);
+  --sp-success: #34d399;
+  color-scheme: dark;
+}
+html[data-theme="dark"] body {
+  background-color: #090b10 !important;
+  color: #f1f5f9 !important;
+}
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .glass-card,
+html[data-theme="dark"] .modal-content,
+html[data-theme="dark"] .panel,
+html[data-theme="dark"] .drawer {
+  background: rgba(18, 22, 31, 0.78) !important;
+  color: #f1f5f9 !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea {
+  background-color: rgba(15, 23, 42, 0.85) !important;
+  color: #f8fafc !important;
+  border-color: rgba(148, 163, 184, 0.28) !important;
+}
+html[data-theme="dark"] img[src*="qr" i],
+html[data-theme="dark"] img[alt*="qr" i],
+html[data-theme="dark"] .qr-frame,
+html[data-theme="dark"] [id*="qr" i] canvas,
+html[data-theme="dark"] [id*="qr" i] img {
+  background: #ffffff !important;
+  padding: 12px !important;
+  border-radius: 14px !important;
+}
+#sp-live-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+#sp-live-bg .sp-orb {
+  position: absolute;
+  width: 56vmax;
+  height: 56vmax;
+  border-radius: 50%;
+  will-change: transform;
+}
+#sp-live-bg .sp-orb-1 {
+  top: -18vmax; left: -12vmax;
+  background: radial-gradient(circle, var(--sp-blob-a) 0%, transparent 68%);
+  animation: spDriftA 22s ease-in-out infinite alternate;
+}
+#sp-live-bg .sp-orb-2 {
+  top: 20vh; right: -18vmax;
+  background: radial-gradient(circle, var(--sp-blob-b) 0%, transparent 68%);
+  animation: spDriftB 26s ease-in-out infinite alternate;
+}
+#sp-live-bg .sp-orb-3 {
+  bottom: -22vmax; left: 22vw;
+  background: radial-gradient(circle, var(--sp-blob-c) 0%, transparent 68%);
+  animation: spDriftC 30s ease-in-out infinite alternate;
+}
+@keyframes spDriftA {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to   { transform: translate3d(8vw, 6vh, 0) scale(1.12); }
+}
+@keyframes spDriftB {
+  from { transform: translate3d(0, 0, 0) scale(1.05); }
+  to   { transform: translate3d(-7vw, -8vh, 0) scale(0.95); }
+}
+@keyframes spDriftC {
+  from { transform: translate3d(0, 0, 0) scale(0.95); }
+  to   { transform: translate3d(6vw, -7vh, 0) scale(1.1); }
+}
+#sp-theme-toggle {
+  position: fixed;
+  bottom: 18px;
+  right: 18px;
+  z-index: 9998;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  background: rgba(255, 255, 255, 0.85);
+  color: #0f172a;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  transition: transform 0.18s ease, background-color 0.25s ease;
+}
+#sp-theme-toggle:active { transform: scale(0.92); }
+html[data-theme="dark"] #sp-theme-toggle {
+  background: rgba(24, 29, 41, 0.88);
+  color: #f8fafc;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+#sp-tick-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  background: rgba(9, 11, 16, 0.42);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+#sp-tick-overlay.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+.sp-tick-card {
+  min-width: 240px;
+  padding: 26px 28px 22px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #0f172a;
+  text-align: center;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.22);
+  transform: translateY(10px) scale(0.94);
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+html[data-theme="dark"] .sp-tick-card {
+  background: rgba(18, 22, 31, 0.95);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+#sp-tick-overlay.is-open .sp-tick-card {
+  transform: translateY(0) scale(1);
+}
+.sp-tick-wrap {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 12px;
+  color: var(--sp-success);
+}
+.sp-tick-svg { width: 100%; height: 100%; transform: scale(0.82); opacity: 0; }
+.sp-tick-circle { stroke-dasharray: 152; stroke-dashoffset: 152; }
+.sp-tick-check { stroke-dasharray: 40; stroke-dashoffset: 40; }
+.sp-tick-pulse {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--sp-success);
+  opacity: 0;
+  transform: scale(0.85);
+}
+.sp-tick-wrap.is-active .sp-tick-svg { animation: spTickPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+.sp-tick-wrap.is-active .sp-tick-circle { animation: spDraw 0.48s cubic-bezier(0.65, 0, 0.35, 1) 0.08s forwards; }
+.sp-tick-wrap.is-active .sp-tick-check { animation: spDraw 0.32s cubic-bezier(0.65, 0, 0.35, 1) 0.42s forwards; }
+.sp-tick-wrap.is-active .sp-tick-pulse { animation: spPulse 0.7s ease-out 0.45s forwards; }
+.sp-tick-msg { font-weight: 600; font-size: 15px; margin: 0; }
+@keyframes spTickPop { to { transform: scale(1); opacity: 1; } }
+@keyframes spDraw { to { stroke-dashoffset: 0; } }
+@keyframes spPulse {
+  0% { transform: scale(0.9); opacity: 0.65; }
+  100% { transform: scale(1.42); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #sp-live-bg .sp-orb { animation: none; }
+}
+</style>
+<!-- SP_FX_HEAD_END -->
+</head>
+<body>
+  <div class="wrap">
+    <div id="webviewBanner" class="webview-banner hidden">
+      <span>In-app browser detected (WhatsApp/Social). Downloads work best in Chrome or Safari.</span>
+      <button id="copyPortalUrlBtn" type="button">Copy Link</button>
+    </div>
+
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-logo-wrap"><img src="/assets/logo.png" alt="SP Logo" class="brand-logo" /></div>
+        <div>
+          <div id="portalTitle" class="brand-title">MATLAB Lab Portal</div>
+          <div id="portalSubtitle" class="brand-sub">Personalized MATLAB Live Script PDFs</div>
+        </div>
+      </div>
+      <div class="topbar-actions"><a href="/admin" class="admin-btn">Admin</a></div>
+    </div>
+
+    <div class="card">
+      <div class="step-head">
+        <div class="step-num">1</div>
+        <h2>Select Homework Module</h2>
+      </div>
+      <div id="modulesGrid" class="modules-grid">Loading modules...</div>
+      <div id="moduleNotice" class="notice-box hidden"></div>
+    </div>
+
+    <div class="card">
+      <div class="step-head">
+        <div class="step-num">2</div>
+        <h2>Enter Student Details</h2>
+      </div>
+      <form id="orderForm">
+        <div class="form-grid">
+          <div>
+            <label for="studentName">Full Name</label>
+            <input id="studentName" required placeholder="e.g. Aarav Sharma" />
+          </div>
+          <div>
+            <label for="usn">USN</label>
+            <input id="usn" required placeholder="e.g. 26BTRCN216" style="text-transform:uppercase" />
+          </div>
+          <div>
+            <label for="branch">Branch</label>
+            <input id="branch" required placeholder="e.g. CSE-General" />
+          </div>
+          <div>
+            <label for="section">Section / Class</label>
+            <input id="section" required placeholder="e.g. B" style="text-transform:uppercase" />
+          </div>
+          <div>
+            <label for="labDate">Date</label>
+            <input id="labDate" required placeholder="e.g. 25th November 2026" />
+          </div>
+          <div>
+            <label for="labTime">Time</label>
+            <input id="labTime" required placeholder="e.g. 9:00 AM-11:00 AM" />
+          </div>
+        </div>
+
+        <div id="paidAuthBox" class="auth-box hidden">
+          <div id="authTabs" class="auth-tabs">
+            <button type="button" class="auth-tab active" data-auth="UTR">Pay via UPI (UTR)</button>
+            <button type="button" class="auth-tab" data-auth="CODE">One-Time Code</button>
+          </div>
+
+          <div id="utrPanel">
+            <div class="pay-header">
+              <span style="font-size:13px;font-weight:700;color:var(--muted)">Module Download Fee</span>
+              <span id="payAmount" class="pay-amt">₹20</span>
+            </div>
+            <button id="showQrDirectBtn" type="button" class="qr-direct-btn">Show QR Image</button>
+            <div id="qrWrap" class="qr-box hidden">
+              <img id="qrImg" alt="UPI QR Code" />
+            </div>
+            <div class="upi-row">
+              <button id="copyUpiBtn" type="button" class="btn-soft">Copy UPI ID</button>
+              </div>
+            <div>
+              <label for="utrNumber">12-Digit UPI UTR / Reference Number</label>
+              <input id="utrNumber" inputmode="numeric" maxlength="12" placeholder="Enter 12-digit numeric UTR" />
+              <div class="utr-meta">
+                <span>Each UTR is tied to your USN</span>
+                <span id="utrCount">0 / 12 digits</span>
+              </div>
+            </div>
+          </div>
+
+          <div id="codePanel" class="hidden">
+            <label for="accessCode">One-Time Bypass Code</label>
+            <input id="accessCode" placeholder="e.g. SP-FREE-94X" style="text-transform:uppercase" />
+            <div class="utr-meta">
+              <span>Valid once globally; bound to your USN so retries stay unlocked.</span>
+            </div>
+          </div>
+        </div>
+
+                <div id="refundNotice" style="margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(200,160,46,0.1);border:1px solid rgba(200,160,46,0.45);font-size:12.5px;color:#5c4508;line-height:1.45;text-align:center">
+          <strong>24-Hr Refund Guarantee:</strong> If your PDF does not get unlocked after payment, a full refund will be given within <strong>24 hrs</strong> (keep your 12-digit UTR &amp; USN handy).
+        </div>
+        <button id="submitBtn" class="btn-primary" type="submit">Verify & Unlock Download</button>
+        <div id="statusMsg" class="status-msg"></div>
+      </form>
+    </div>
+
+    <div id="downloadReadyCard" class="card hidden">
+      <div class="step-head">
+        <div class="step-num">3</div>
+        <h2 id="readyHeading">Download Ready</h2>
+      </div>
+      <p id="readyDesc" style="margin:0;font-size:13px;color:var(--muted)"></p>
+      <div id="donationReadyWrap" class="hidden" style="margin-top:14px">
+        <button id="openDonateModalBtn" type="button" class="btn-gold">Download Ready — Tap to Save</button>
+      </div>
+      <div id="downloadList" class="dl-list"></div>
+      <a id="zipDownloadLink" class="zip-cta hidden" download>Download Complete Set (.ZIP)</a>
+    </div>
+  </div>
+
+  <!-- Donation Pop-up Modal (for modules in DONATION mode) -->
+  <div id="donateModal" class="modal-bg" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div id="donateStep1">
+        <h3 id="donateModalTitle">Support Future Versions</h3>
+        <p id="donateModalMsg">Please consider donating to help me make further versions, or this will be the last version of this.</p>
+        <button id="showDonateQrBtn" type="button" class="btn-gold">Donate</button>
+        <button id="skipDonateBtn" type="button" class="btn-ghost">Continue without Donating 😢</button>
+      </div>
+      <div id="donateStep2" class="hidden">
+        <h3>Scan or Pay via UPI</h3>
+        <p style="margin-bottom:10px">Every contribution supports upcoming lab modules.</p>
+        <div id="modalQrWrap" class="qr-box hidden">
+          <img id="modalQrImg" alt="Donation UPI QR" />
+        </div>
+        <div class="upi-row">
+          <button id="modalCopyUpiBtn" type="button" class="btn-soft">Copy UPI ID</button>
+          </div>
+        <button id="confirmDonatedBtn" type="button" class="btn-gold">I've Donated — Download Now</button>
+        <button id="backDonateBtn" type="button" class="btn-ghost">Back</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DRAFT_KEY = "sp_lab_portal_student_draft_v2";
+    let portalConfig = null;
+    let selectedModule = null;
+    let activeAuthTab = "UTR";
+    let pendingStudentPayload = null;
+
+    const modulesGrid = document.getElementById("modulesGrid");
+    const moduleNotice = document.getElementById("moduleNotice");
+    const paidAuthBox = document.getElementById("paidAuthBox");
+    const authTabs = document.getElementById("authTabs");
+    const utrPanel = document.getElementById("utrPanel");
+    const codePanel = document.getElementById("codePanel");
+    const payAmount = document.getElementById("payAmount");
+    const qrWrap = document.getElementById("qrWrap");
+    const qrImg = document.getElementById("qrImg");
+    const modalQrWrap = document.getElementById("modalQrWrap");
+    const modalQrImg = document.getElementById("modalQrImg");
+    const copyUpiBtn = document.getElementById("copyUpiBtn");
+    const modalCopyUpiBtn = document.getElementById("modalCopyUpiBtn");
+    const openUpiLink = document.getElementById("openUpiLink");
+    const modalOpenUpiLink = document.getElementById("modalOpenUpiLink");
+    const utrInput = document.getElementById("utrNumber");
+    const utrCount = document.getElementById("utrCount");
+    const codeInput = document.getElementById("accessCode");
+    const submitBtn = document.getElementById("submitBtn");
+    const statusMsg = document.getElementById("statusMsg");
+    const downloadReadyCard = document.getElementById("downloadReadyCard");
+    const readyHeading = document.getElementById("readyHeading");
+    const readyDesc = document.getElementById("readyDesc");
+    const donationReadyWrap = document.getElementById("donationReadyWrap");
+    const downloadList = document.getElementById("downloadList");
+    const zipDownloadLink = document.getElementById("zipDownloadLink");
+    const donateModal = document.getElementById("donateModal");
+    const donateStep1 = document.getElementById("donateStep1");
+    const donateStep2 = document.getElementById("donateStep2");
+
+    if (/WhatsApp|FBAN|FBAV|Instagram|Line|Snapchat/i.test(navigator.userAgent)) {
+      document.getElementById("webviewBanner").classList.remove("hidden");
+    }
+    document.getElementById("copyPortalUrlBtn").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        document.getElementById("copyPortalUrlBtn").textContent = "Copied!";
+        setTimeout(() => (document.getElementById("copyPortalUrlBtn").textContent = "Copy Link"), 2000);
+      } catch {
+        alert(window.location.href);
+      }
+    });
+
+    function setStatus(text, type) {
+      statusMsg.textContent = text;
+      statusMsg.className = "status-msg " + (type || "");
+    }
+
+    function saveDraft() {
+      try {
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({
+          studentName: document.getElementById("studentName").value,
+          usn: document.getElementById("usn").value,
+          branch: document.getElementById("branch").value,
+          section: document.getElementById("section").value,
+          labDate: document.getElementById("labDate").value,
+          labTime: document.getElementById("labTime").value
+        }));
+      } catch {}
+    }
+
+    function restoreDraft(defaults) {
+      let draft = {};
+      try { draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || "{}"); } catch {}
+      document.getElementById("studentName").value = draft.studentName || "";
+      document.getElementById("usn").value = draft.usn || "";
+      document.getElementById("branch").value = draft.branch || defaults.defaultBranch || "CSE-General";
+      document.getElementById("section").value = draft.section || "";
+      document.getElementById("labDate").value = defaults.defaultDate || draft.labDate || "";
+      document.getElementById("labTime").value = defaults.defaultTime || draft.labTime || "";
+    }
+
+    ["studentName", "usn", "branch", "section", "labDate", "labTime"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", saveDraft);
+    });
+
+    utrInput.addEventListener("input", () => {
+      utrInput.value = utrInput.value.replace(/\D/g, "").slice(0, 12);
+      utrCount.textContent = `${utrInput.value.length} / 12 digits`;
+    });
+
+    document.querySelectorAll(".auth-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeAuthTab = btn.dataset.auth;
+        document.querySelectorAll(".auth-tab").forEach((b) => b.classList.toggle("active", b.dataset.auth === activeAuthTab));
+        utrPanel.classList.toggle("hidden", activeAuthTab !== "UTR");
+        codePanel.classList.toggle("hidden", activeAuthTab !== "CODE");
+        utrInput.required = selectedModule?.accessMode === "PAID_UTR" && activeAuthTab === "UTR";
+        codeInput.required = selectedModule?.accessMode === "PAID_UTR" && activeAuthTab === "CODE";
+        submitBtn.textContent = activeAuthTab === "CODE" ? "Redeem Code & Unlock" : "Verify UTR & Unlock Download";
+      });
+    });
+
+    function buildUpiUrl(amount) {
+      const pa = portalConfig?.settings?.upiId || "";
+      const pn = portalConfig?.settings?.upiName || "SP";
+      return amount > 0
+        ? `upi://pay?pa=${encodeURIComponent(pa)}&pn=${encodeURIComponent(pn)}&am=${amount}&cu=INR`
+        : `upi://pay?pa=${encodeURIComponent(pa)}&pn=${encodeURIComponent(pn)}&cu=INR`;
+    }
+
+    function updateSelectedModuleUI() {
+      downloadReadyCard.classList.add("hidden");
+      downloadList.innerHTML = "";
+      zipDownloadLink.classList.add("hidden");
+      donationReadyWrap.classList.add("hidden");
+      setStatus("", "");
+
+      if (!selectedModule || !portalConfig) {
+        paidAuthBox.classList.add("hidden");
+        moduleNotice.classList.add("hidden");
+        return;
+      }
+
+      if (selectedModule.noticeText) {
+        moduleNotice.textContent = selectedModule.noticeText;
+        moduleNotice.classList.remove("hidden");
+      } else {
+        moduleNotice.classList.add("hidden");
+      }
+
+      const upiUrl = buildUpiUrl(selectedModule.priceInr);
+      if (openUpiLink) openUpiLink.href = upiUrl;
+      if (modalOpenUpiLink) modalOpenUpiLink.href = buildUpiUrl(selectedModule.priceInr);
+
+      if (selectedModule.accessMode === "PAID_UTR" && selectedModule.priceInr > 0) {
+        paidAuthBox.classList.remove("hidden");
+        payAmount.textContent = "₹" + selectedModule.priceInr;
+        authTabs.classList.toggle("hidden", !selectedModule.allowOneTimeCode);
+        if (!selectedModule.allowOneTimeCode) {
+          activeAuthTab = "UTR";
+          utrPanel.classList.remove("hidden");
+          codePanel.classList.add("hidden");
+        }
+        utrInput.required = activeAuthTab === "UTR";
+        codeInput.required = activeAuthTab === "CODE";
+        submitBtn.textContent = activeAuthTab === "CODE" ? "Redeem Code & Unlock" : "Verify UTR & Unlock Download";
+      } else if (selectedModule.accessMode === "DONATION") {
+        paidAuthBox.classList.add("hidden");
+        utrInput.required = false;
+        codeInput.required = false;
+        submitBtn.textContent = "Prepare Personalized Download";
+      } else {
+        paidAuthBox.classList.add("hidden");
+        utrInput.required = false;
+        codeInput.required = false;
+        submitBtn.textContent = "Generate & Unlock Free Download";
+      }
+    }
+
+    function renderModules() {
+      modulesGrid.innerHTML = "";
+      if (!portalConfig.modules.length) {
+        modulesGrid.textContent = "No active modules available right now.";
+        return;
+      }
+
+      for (const mod of portalConfig.modules) {
+        const card = document.createElement("div");
+        card.className = "mod-card" + (!mod.ready ? " disabled" : "") + (selectedModule?.id === mod.id ? " selected" : "");
+
+        let priceClass = "price-pill";
+        let priceText = "₹" + mod.priceInr;
+        if (mod.accessMode === "FREE" || mod.priceInr === 0) {
+          priceClass += " free";
+          priceText = "FREE";
+        } else if (mod.accessMode === "DONATION") {
+          priceClass += " donate";
+          priceText = "Optional ₹" + mod.priceInr;
+        }
+
+        card.innerHTML = `
+          <div class="mod-top">
+            <div>
+              <div class="mod-title"></div>
+              <div class="mod-sub"></div>
+            </div>
+            <span class="${priceClass}">${priceText}</span>
+          </div>
+          <p class="mod-desc"></p>
+          <div class="mod-tags">
+            <span class="tag">${mod.filesPerDownload > 1 ? "Set of " + mod.filesPerDownload + " PDFs" : "1 Random PDF"}</span>
+            <span class="tag ${mod.ready ? "ready" : "pending"}">${mod.ready ? mod.totalVariants + " Variant(s) Live" : "Pending Upload"}</span>
+          </div>
+        `;
+        card.querySelector(".mod-title").textContent = mod.title;
+        card.querySelector(".mod-sub").textContent = mod.subtitle || "";
+        card.querySelector(".mod-desc").textContent = mod.description || "Personalized MATLAB Lab PDF";
+
+        if (mod.ready) {
+          card.addEventListener("click", () => {
+            selectedModule = mod;
+            renderModules();
+            updateSelectedModuleUI();
+          });
+        }
+        modulesGrid.appendChild(card);
+      }
+    }
+
+    function collectStudentPayload() {
+      return {
+        moduleId: selectedModule.id,
+        studentName: document.getElementById("studentName").value.trim(),
+        usn: document.getElementById("usn").value.trim().toUpperCase(),
+        branch: document.getElementById("branch").value.trim(),
+        section: document.getElementById("section").value.trim().toUpperCase(),
+        labDate: document.getElementById("labDate").value.trim(),
+        labTime: document.getElementById("labTime").value.trim()
+      };
+    }
+
+    function renderDownloadFiles(data) {
+      donationReadyWrap.classList.add("hidden");
+      readyHeading.textContent = "Your Personalized PDFs Are Ready";
+      readyDesc.textContent = data.resumed
+        ? "Existing unlock restored for your USN with your originally assigned PDF variant(s)."
+        : data.files.length > 1
+        ? "Tap each button below to save both PDFs cleanly on mobile, or grab the ZIP bundle."
+        : "Your random variant has been locked and stamped with your details.";
+
+      downloadList.innerHTML = "";
+      for (const f of data.files) {
+        const row = document.createElement("div");
+        row.className = "dl-row";
+        row.innerHTML = `
+          <div>
+            <div class="dl-title"></div>
+            <div class="dl-file"></div>
+          </div>
+          <a class="dl-cta" download>Download PDF</a>
+        `;
+        row.querySelector(".dl-title").textContent = f.slotLabel;
+        row.querySelector(".dl-file").textContent = f.filename;
+        row.querySelector(".dl-cta").href = f.downloadUrl;
+        downloadList.appendChild(row);
+      }
+
+      if (data.zipUrl) {
+        zipDownloadLink.href = data.zipUrl;
+        zipDownloadLink.classList.remove("hidden");
+      } else {
+        zipDownloadLink.classList.add("hidden");
+      }
+
+      downloadReadyCard.classList.remove("hidden");
+      downloadReadyCard.scrollIntoView({ behavior: "smooth" });
+    }
+
+    async function callUnlock(payload) {
+      submitBtn.disabled = true;
+      setStatus("Processing...", "");
+      try {
+        const res = await fetch("/api/orders/unlock", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          setStatus(data.error || "Verification failed.", "err");
+          return null;
+        }
+        setStatus(data.resumed ? "Session restored for your USN." : "Unlocked successfully!", "ok");
+        renderDownloadFiles(data);
+        return data;
+      } catch {
+        setStatus("Network error. Please retry.", "err");
+        return null;
+      } finally {
+        submitBtn.disabled = false;
+      }
+    }
+
+    async function copyUpi(btn) {
+      const upiId = portalConfig?.settings?.upiId || "";
+      if (!upiId) return;
+      try {
+        await navigator.clipboard.writeText(upiId);
+        btn.textContent = "Copied: " + upiId;
+        setTimeout(() => (btn.textContent = "Copy UPI ID"), 2000);
+      } catch {
+        alert("UPI ID: " + upiId);
+      }
+    }
+    copyUpiBtn.addEventListener("click", () => copyUpi(copyUpiBtn));
+    modalCopyUpiBtn.addEventListener("click", () => copyUpi(modalCopyUpiBtn));
+
+    document.getElementById("orderForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!selectedModule || !selectedModule.ready) {
+        setStatus("Select an available module first.", "err");
+        return;
+      }
+      saveDraft();
+      const basePayload = collectStudentPayload();
+
+      if (selectedModule.accessMode === "DONATION") {
+        pendingStudentPayload = basePayload;
+        readyHeading.textContent = "Download Ready";
+        readyDesc.textContent = `Prepared for ${basePayload.studentName} (${basePayload.usn}). Tap below to download.`;
+        downloadList.innerHTML = "";
+        zipDownloadLink.classList.add("hidden");
+        donationReadyWrap.classList.remove("hidden");
+        downloadReadyCard.classList.remove("hidden");
+        downloadReadyCard.scrollIntoView({ behavior: "smooth" });
+        setStatus("Details validated. Download is ready below.", "ok");
+        return;
+      }
+
+      if (selectedModule.accessMode === "PAID_UTR" && selectedModule.priceInr > 0) {
+        if (activeAuthTab === "CODE") {
+          basePayload.method = "ONE_TIME_CODE";
+          basePayload.accessCode = codeInput.value.trim().toUpperCase();
+        } else {
+          basePayload.method = "UPI_UTR";
+          basePayload.utrNumber = utrInput.value.trim();
+        }
+      } else {
+        basePayload.method = "FREE";
+      }
+
+      await callUnlock(basePayload);
+    });
+
+    document.getElementById("openDonateModalBtn").addEventListener("click", () => {
+      donateStep1.classList.remove("hidden");
+      donateStep2.classList.add("hidden");
+      donateModal.classList.add("open");
+    });
+    document.getElementById("showDonateQrBtn").addEventListener("click", () => {
+      donateStep1.classList.add("hidden");
+      donateStep2.classList.remove("hidden");
+    });
+    document.getElementById("backDonateBtn").addEventListener("click", () => {
+      donateStep2.classList.add("hidden");
+      donateStep1.classList.remove("hidden");
+    });
+    document.getElementById("skipDonateBtn").addEventListener("click", async () => {
+      donateModal.classList.remove("open");
+      if (pendingStudentPayload) {
+        await callUnlock({ ...pendingStudentPayload, method: "DONATION_SKIP" });
+      }
+    });
+    document.getElementById("confirmDonatedBtn").addEventListener("click", async () => {
+      donateModal.classList.remove("open");
+      if (pendingStudentPayload) {
+        await callUnlock({ ...pendingStudentPayload, method: "DONATION_PAID" });
+      }
+    });
+
+    async function init() {
+      try {
+        const res = await fetch("/api/public/config", { cache: "no-store" });
+        const data = await res.json();
+        if (!data.ok) throw new Error();
+        portalConfig = data;
+
+        document.getElementById("portalTitle").textContent = data.settings.portalTitle;
+        document.getElementById("portalSubtitle").textContent = data.settings.portalSubtitle;
+        document.getElementById("donateModalTitle").textContent = data.settings.donationTitle;
+        document.getElementById("donateModalMsg").textContent = data.settings.donationMessage;
+        document.title = data.settings.portalTitle;
+
+        if (data.settings.qrImageDataUrl) {
+          qrImg.src = data.settings.qrImageDataUrl;
+          modalQrImg.src = data.settings.qrImageDataUrl;
+          qrWrap.classList.remove("hidden");
+          modalQrWrap.classList.remove("hidden");
+        }
+
+        restoreDraft(data.settings);
+        selectedModule = data.modules.find((m) => m.ready) || null;
+        renderModules();
+        updateSelectedModuleUI();
+      } catch {
+        modulesGrid.textContent = "Failed to load modules. Please refresh.";
+      }
+    }
+
+    init();
+  </script>
+
+  <div class="portal-footer-logo"><img src="/assets/logo.png" alt="SP" /><span>SP Lab Portal</span></div>
+  <div id="qrDirectModal" class="qr-modal-bg" role="dialog" aria-modal="true">
+    <div class="qr-modal-card">
+      <h3>Scan UPI QR Code</h3>
+      <p id="qrModalSub">Scan directly with PhonePe, GPay, or Paytm</p>
+      <div class="qr-frame-dark"><img id="directQrImg" src="/assets/upi-qr.png" alt="UPI QR Code" /></div>
+      <div class="qr-modal-actions">
+        <button id="directCopyUpiBtn" type="button">Copy UPI ID</button>
+        </div>
+      <a id="saveQrBtn" href="/assets/upi-qr.png" download="upi-qr.png" class="qr-save-btn">Save QR Image</a>
+      <button id="closeQrModalBtn" type="button" class="qr-close-btn">Close</button>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const modal = document.getElementById("qrDirectModal");
+      const img = document.getElementById("directQrImg");
+      const saveBtn = document.getElementById("saveQrBtn");
+      const copyBtn = document.getElementById("directCopyUpiBtn");
+      const upiLink = document.getElementById("directOpenUpiLink");
+      const sub = document.getElementById("qrModalSub");
+      function openQrModal() {
+        const qrSrc = (typeof portalConfig !== "undefined" && portalConfig && portalConfig.settings && portalConfig.settings.qrImageDataUrl) || "/assets/upi-qr.png";
+        img.src = qrSrc;
+        saveBtn.href = qrSrc;
+        const upiId = (typeof portalConfig !== "undefined" && portalConfig && portalConfig.settings && portalConfig.settings.upiId) || "";
+        const upiName = (typeof portalConfig !== "undefined" && portalConfig && portalConfig.settings && portalConfig.settings.upiName) || "SP";
+        const amt = (typeof selectedModule !== "undefined" && selectedModule && selectedModule.priceInr) || 0;
+        const title = (typeof selectedModule !== "undefined" && selectedModule && selectedModule.title) || "";
+        if (upiLink) upiLink.href = amt > 0
+          ? "upi://pay?pa=" + encodeURIComponent(upiId) + "&pn=" + encodeURIComponent(upiName) + "&am=" + amt + "&cu=INR"
+          : "upi://pay?pa=" + encodeURIComponent(upiId) + "&pn=" + encodeURIComponent(upiName) + "&cu=INR";
+        sub.textContent = amt > 0 ? "Pay ₹" + amt + (title ? " for " + title : "") + " via any UPI app" : "Scan directly with PhonePe, GPay, or Paytm";
+        modal.classList.add("open");
+      }
+      document.getElementById("topbarQrBtn")?.addEventListener("click", openQrModal);
+      document.getElementById("showQrDirectBtn")?.addEventListener("click", openQrModal);
+      document.getElementById("closeQrModalBtn")?.addEventListener("click", () => modal.classList.remove("open"));
+      modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.remove("open"); });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") modal.classList.remove("open"); });
+      copyBtn?.addEventListener("click", async () => {
+        const upiId = (typeof portalConfig !== "undefined" && portalConfig && portalConfig.settings && portalConfig.settings.upiId) || "";
+        if (!upiId) return alert("Set your UPI ID in /admin settings.");
+        try { await navigator.clipboard.writeText(upiId); copyBtn.textContent = "Copied!"; setTimeout(() => (copyBtn.textContent = "Copy UPI ID"), 2000); }
+        catch { alert("UPI ID: " + upiId); }
+      });
+    })();
+  </script>
+
+  <script>
+    // DUAL_PAYMENT_AUTO_POLL
+    (function () {
+      const origFetch = window.fetch.bind(window);
+      window.fetch = async function (input, init) {
+        const url = typeof input === "string" ? input : (input && input.url) || "";
+        if (!url.includes("/api/orders/unlock")) {
+          return origFetch(input, init);
+        }
+        const MAX_WAIT_MS = 120000;
+        const startMs = Date.now();
+        let attempt = 0;
+
+        while (true) {
+          attempt += 1;
+          let reqInit = init;
+          if (attempt > 1 && init && typeof init.body === "string") {
+            try {
+              const parsed = JSON.parse(init.body);
+              parsed.isPoll = true;
+              reqInit = { ...init, body: JSON.stringify(parsed) };
+            } catch {}
+          }
+
+          const res = await origFetch(input, reqInit);
+          if (res.status !== 202) return res;
+
+          let body = null;
+          try { body = await res.clone().json(); } catch {}
+          if (!body || !body.pending) return res;
+
+          const elapsed = Date.now() - startMs;
+          if (elapsed >= MAX_WAIT_MS) break;
+
+          const remainingSec = Math.max(1, Math.ceil((MAX_WAIT_MS - elapsed) / 1000));
+          const statusEl = document.getElementById("statusMsg");
+          if (statusEl) {
+            statusEl.className = "status-msg";
+            statusEl.textContent = "Checking payment (SMS / Email)... " + remainingSec + "s remaining. Please keep this page open.";
+          }
+
+          const waitMs = Math.min(Number(body.retryAfterMs) || 4000, MAX_WAIT_MS - elapsed);
+          await new Promise((r) => setTimeout(r, Math.max(500, waitMs)));
+        }
+
+        return new Response(
+          JSON.stringify({
+            ok: false,
+            error: "Payment not detected within 120 seconds. Double-check your 12-digit UTR and tap Verify again. If money was deducted and PDF does not unlock, a refund will be given within 24 hrs (save your UTR & USN)."
+          }),
+          { status: 408, headers: { "Content-Type": "application/json" } }
+        );
+      };
+    })();
+  </script>
+
+  <!-- AUTO_DOWNLOAD_START -->
+  <script>
+    (function () {
+      const prevFetch = window.fetch.bind(window);
+      let activeRunId = 0;
+
+      function triggerFileDownload(url, filename) {
+        const a = document.createElement("a");
+        a.href = url;
+        if (filename) a.setAttribute("download", filename);
+        a.rel = "noopener";
+        a.style.display = "none";
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          if (a.parentNode) a.parentNode.removeChild(a);
+        }, 2000);
+      }
+
+      function scheduleAutoDownload(files) {
+        if (!Array.isArray(files) || files.length === 0) return;
+        const runId = ++activeRunId;
+        const total = files.length;
+        const statusEl = document.getElementById("statusMsg");
+
+        files.forEach((file, idx) => {
+          const delayMs = 150 + idx * 1200;
+          setTimeout(() => {
+            if (runId !== activeRunId) return;
+            if (!file || !file.downloadUrl) return;
+            triggerFileDownload(file.downloadUrl, file.filename || "");
+            if (statusEl) {
+              statusEl.className = "status-msg ok";
+              if (total === 1) {
+                statusEl.textContent = "Verified! Download started automatically. If blocked (iPhone/WhatsApp), tap the button below.";
+              } else if (idx + 1 < total) {
+                statusEl.textContent = "Verified! Auto-downloading file " + (idx + 1) + " of " + total + "...";
+              } else {
+                statusEl.textContent = "Verified! Started auto-download for all " + total + " PDFs. If your browser blocked any file, tap the buttons below.";
+              }
+            }
+          }, delayMs);
+        });
+      }
+
+      window.fetch = async function (input, init) {
+        const res = await prevFetch(input, init);
+        const url = typeof input === "string" ? input : (input && input.url) || "";
+        if (url.includes("/api/orders/unlock") && res && res.ok && res.status === 200) {
+          res.clone().json().then((data) => {
+            if (data && data.ok && Array.isArray(data.files) && data.files.length > 0) {
+              scheduleAutoDownload(data.files);
+            }
+          }).catch(() => {});
+        }
+        return res;
+      };
+    })();
+  </script>
+  <!-- AUTO_DOWNLOAD_END -->
+
+  <!-- AUTO_DATETIME_WIDGET_START -->
+  <style>
+    .dt-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+    .dt-chip {
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(36, 41, 51, 0.16);
+      background: rgba(255, 255, 255, 0.85);
+      color: #343b48;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .dt-chip:hover { border-color: #c8a02e; color: #8c6a0e; background: #fffdf5; }
+  </style>
+  <script>
+    (function () {
+      function getIstPartsClient(offsetDays) {
+        const d = new Date(Date.now() + (offsetDays || 0) * 86400000);
+        const fmt = new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Asia/Kolkata",
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+          hour: "2-digit",
+          hour12: false
+        });
+        const parts = {};
+        for (const p of fmt.formatToParts(d)) parts[p.type] = p.value;
+        return { day: Number(parts.day), month: parts.month, year: Number(parts.year), hour: Number(parts.hour) % 24 };
+      }
+      function ord(n) {
+        const v = n % 100;
+        if (v >= 11 && v <= 13) return n + "th";
+        const l = n % 10;
+        return n + (l === 1 ? "st" : l === 2 ? "nd" : l === 3 ? "rd" : "th");
+      }
+      function autoDate(offsetDays) {
+        const p = getIstPartsClient(offsetDays || 0);
+        return ord(p.day) + " " + p.month + " " + p.year;
+      }
+      function autoSlot() {
+        const h = getIstPartsClient(0).hour;
+        if (h < 11) return "9:00 AM-11:00 AM";
+        if (h < 12) return "11:00 AM-1:00 PM";
+        if (h < 15) return "1:00 PM-3:00 PM";
+        if (h < 18) return "3:00 PM-5:00 PM";
+        return "9:00 AM-11:00 AM";
+      }
+
+      const dateInput = document.getElementById("labDate");
+      const timeInput = document.getElementById("labTime");
+      const branchInput = document.getElementById("branch");
+
+      if (dateInput && (!dateInput.value || dateInput.value === "25th November 2026")) {
+        dateInput.value = autoDate(0);
+      }
+      if (timeInput && !timeInput.value) {
+        timeInput.value = autoSlot();
+      }
+      if (branchInput && !branchInput.value) {
+        branchInput.value = "CSE-General";
+      }
+
+      if (dateInput && dateInput.parentElement && !document.getElementById("dateQuickChips")) {
+        const wrap = document.createElement("div");
+        wrap.id = "dateQuickChips";
+        wrap.className = "dt-chips";
+        [{ label: "Today", offset: 0 }, { label: "Tomorrow", offset: 1 }].forEach((item) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "dt-chip";
+          b.textContent = item.label;
+          b.addEventListener("click", () => {
+            dateInput.value = autoDate(item.offset);
+            dateInput.dispatchEvent(new Event("input", { bubbles: true }));
+          });
+          wrap.appendChild(b);
+        });
+        dateInput.parentElement.appendChild(wrap);
+      }
+
+      if (timeInput && timeInput.parentElement && !document.getElementById("timeQuickChips")) {
+        const wrap = document.createElement("div");
+        wrap.id = "timeQuickChips";
+        wrap.className = "dt-chips";
+        ["9:00 AM-11:00 AM", "11:00 AM-1:00 PM", "1:00 PM-3:00 PM", "3:00 PM-5:00 PM"].forEach((slot) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "dt-chip";
+          b.textContent = slot.replace(/:00 /g, " ");
+          b.addEventListener("click", () => {
+            timeInput.value = slot;
+            timeInput.dispatchEvent(new Event("input", { bubbles: true }));
+          });
+          wrap.appendChild(b);
+        });
+        timeInput.parentElement.appendChild(wrap);
+      }
+    })();
+  </script>
+  <!-- AUTO_DATETIME_WIDGET_END -->
+
+  <!-- SOURCE_M_DOWNLOAD_START -->
+  <style>
+    .dl-btn-group { display: flex; gap: 7px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+    .dl-src-btn {
+      padding: 9px 12px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #242933, #171b22);
+      color: #f5db84;
+      border: 1px solid rgba(200, 160, 46, 0.55);
+      font-size: 12.5px;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .dl-src-btn:hover { opacity: 0.92; }
+    .dl-src-hint { font-size: 11px; color: #647082; font-family: ui-monospace, SFMono-Regular, monospace; margin-top: 2px; }
+  </style>
+  <script>
+    (function () {
+      const prevFetch = window.fetch.bind(window);
+
+      async function attachSourceButtons(orderToken, files) {
+        if (!orderToken || !Array.isArray(files) || !files.length) return;
+        try {
+          const r = await prevFetch("/api/orders/" + encodeURIComponent(orderToken) + "/sources", { cache: "no-store" });
+          if (!r.ok) return;
+          const payload = await r.json();
+          const map = (payload && payload.sources) || {};
+          if (!Object.keys(map).length) return;
+
+          const inject = () => {
+            const listEl = document.getElementById("downloadList");
+            if (!listEl) return false;
+            let injectedAny = false;
+            for (const f of files) {
+              const src = map[f.itemId];
+              if (!src) continue;
+              const anchors = Array.from(listEl.querySelectorAll("a"));
+              const pdfAnchor = anchors.find((a) => (a.getAttribute("href") || "").includes(f.itemId) && !(a.getAttribute("href") || "").includes("download-source"));
+              if (!pdfAnchor) continue;
+              const row = pdfAnchor.parentElement;
+              if (!row || row.querySelector("[data-src-item=\"" + f.itemId + "\"]")) continue;
+
+              let group = pdfAnchor.closest(".dl-btn-group");
+              if (!group) {
+                group = document.createElement("div");
+                group.className = "dl-btn-group";
+                row.insertBefore(group, pdfAnchor);
+                group.appendChild(pdfAnchor);
+              }
+
+              const srcLink = document.createElement("a");
+              srcLink.className = "dl-src-btn";
+              srcLink.href = src.downloadUrl;
+              srcLink.setAttribute("download", src.filename);
+              srcLink.setAttribute("data-src-item", f.itemId);
+              srcLink.textContent = "Source (.m)";
+              group.appendChild(srcLink);
+
+              const infoCol = row.firstElementChild;
+              if (infoCol && infoCol !== group && !infoCol.querySelector(".dl-src-hint")) {
+                const hint = document.createElement("div");
+                hint.className = "dl-src-hint";
+                hint.textContent = "Source: " + src.filename;
+                infoCol.appendChild(hint);
+              }
+              injectedAny = true;
+            }
+            return injectedAny;
+          };
+
+          setTimeout(() => { if (!inject()) setTimeout(inject, 250); }, 80);
+        } catch {}
+      }
+
+      window.fetch = async function (input, init) {
+        const res = await prevFetch(input, init);
+        const url = typeof input === "string" ? input : (input && input.url) || "";
+        if (url.includes("/api/orders/unlock") && res && res.ok && res.status === 200) {
+          res.clone().json().then((data) => {
+            if (data && data.ok && data.orderToken && Array.isArray(data.files)) {
+              attachSourceButtons(data.orderToken, data.files);
+            }
+          }).catch(() => {});
+        }
+        return res;
+      };
+    })();
+  </script>
+  <!-- SOURCE_M_DOWNLOAD_END -->
+
+  <!-- QR_FUNNEL_ONLY_START -->
+  <style>
+    #openUpiLink, #directOpenUpiLink, #modalOpenUpiLink,
+    #copyUpiBtn, #directCopyUpiBtn, #modalCopyUpiBtn {
+      display: none !important;
+    }
+    #qrWrap {
+      display: flex !important;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      margin: 10px 0 12px !important;
+      padding: 12px;
+      border-radius: 16px;
+      background: #09090b;
+      border: 1.5px solid rgba(200, 160, 46, 0.55);
+    }
+    #qrWrap img {
+      width: 210px !important;
+      height: 210px !important;
+      object-fit: contain;
+      border-radius: 10px;
+      display: block;
+      background: #ffffff;
+      padding: 6px;
+      cursor: pointer;
+    }
+    .qr-funnel-actions {
+      display: flex;
+      gap: 8px;
+      margin: 0 0 12px;
+      flex-wrap: wrap;
+    }
+    .qr-dl-primary {
+      flex: 1.4;
+      min-width: 170px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 11px 14px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #d7b13f, #a67f17);
+      color: #ffffff !important;
+      font-size: 13.5px;
+      font-weight: 700;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(166, 127, 23, 0.25);
+    }
+    .qr-dl-primary:hover { opacity: 0.94; }
+    .qr-enlarge-btn {
+      flex: 1;
+      min-width: 120px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 11px 12px;
+      border-radius: 11px;
+      background: #242933;
+      color: #f5db84;
+      border: 1px solid rgba(200, 160, 46, 0.55);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .qr-funnel-steps {
+      margin: 0 0 12px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: rgba(36, 41, 51, 0.05);
+      border: 1px solid rgba(36, 41, 51, 0.1);
+      font-size: 12px;
+      color: #3d4654;
+      line-height: 1.45;
+      text-align: left;
+    }
+    #showQrDirectBtn { display: none !important; }
+  </style>
+  <script>
+    (function () {
+      const QR_DL_URL = "/api/public/qr-download";
+
+      function setupQrFunnel() {
+        const qrImg = document.getElementById("qrImg");
+        const qrWrap = document.getElementById("qrWrap");
+        const directQrImg = document.getElementById("directQrImg");
+        const saveQrBtn = document.getElementById("saveQrBtn");
+        const qrDirectModal = document.getElementById("qrDirectModal");
+
+        if (qrImg && !qrImg.getAttribute("src")) {
+          qrImg.src = "/assets/upi-qr.png";
+        }
+        if (qrWrap) {
+          qrWrap.classList.remove("hidden");
+        }
+        if (saveQrBtn) {
+          saveQrBtn.href = QR_DL_URL;
+          saveQrBtn.setAttribute("download", "SP-UPI-QR.png");
+          saveQrBtn.textContent = "Download UPI QR";
+        }
+
+        document.querySelectorAll(".upi-actions, .upi-row, .qr-modal-actions").forEach((el) => {
+          el.style.display = "none";
+        });
+
+        if (qrWrap && qrWrap.parentElement && !document.getElementById("qrFunnelBar")) {
+          const bar = document.createElement("div");
+          bar.id = "qrFunnelBar";
+          bar.className = "qr-funnel-actions";
+
+          const dlBtn = document.createElement("a");
+          dlBtn.id = "directQrDownloadBtn";
+          dlBtn.href = QR_DL_URL;
+          dlBtn.setAttribute("download", "SP-UPI-QR.png");
+          dlBtn.className = "qr-dl-primary";
+          dlBtn.textContent = "Download UPI QR";
+          bar.appendChild(dlBtn);
+
+          const zoomBtn = document.createElement("button");
+          zoomBtn.type = "button";
+          zoomBtn.className = "qr-enlarge-btn";
+          zoomBtn.textContent = "Enlarge QR";
+          zoomBtn.addEventListener("click", () => {
+            const showTrigger = document.getElementById("showQrDirectBtn");
+            if (showTrigger) showTrigger.click();
+            else if (qrDirectModal) qrDirectModal.classList.add("open");
+            if (saveQrBtn) saveQrBtn.href = QR_DL_URL;
+          });
+          bar.appendChild(zoomBtn);
+
+          const steps = document.createElement("div");
+          steps.id = "qrFunnelSteps";
+          steps.className = "qr-funnel-steps";
+          steps.innerHTML =
+            "<strong>How to Pay (QR Only):</strong><br>" +
+            "1. Scan the QR above, or tap <strong>Download UPI QR</strong> (on iPhone/WhatsApp you can also long-press the QR to save).<br>" +
+            "2. Open GPay / PhonePe / Paytm / FamPay &rarr; <strong>Scan QR &rarr; Upload from Gallery</strong> and pay the exact fee.<br>" +
+            "3. Enter the <strong>12-digit UTR</strong> below to auto-verify &amp; unlock.";
+
+          qrWrap.insertAdjacentElement("afterend", steps);
+          qrWrap.insertAdjacentElement("afterend", bar);
+
+          if (qrImg) {
+            qrImg.addEventListener("click", () => zoomBtn.click());
+          }
+        }
+
+        const modalQrWrap = document.getElementById("modalQrWrap");
+        if (modalQrWrap && !document.getElementById("donateQrDownloadBtn")) {
+          const dBtn = document.createElement("a");
+          dBtn.id = "donateQrDownloadBtn";
+          dBtn.href = QR_DL_URL;
+          dBtn.setAttribute("download", "SP-UPI-QR.png");
+          dBtn.className = "qr-dl-primary";
+          dBtn.style.width = "100%";
+          dBtn.style.marginBottom = "10px";
+          dBtn.textContent = "Download UPI QR";
+          modalQrWrap.insertAdjacentElement("afterend", dBtn);
+        }
+
+        const origOpenModal = document.getElementById("showQrDirectBtn");
+        if (origOpenModal && saveQrBtn) {
+          origOpenModal.addEventListener("click", () => {
+            setTimeout(() => { saveQrBtn.href = QR_DL_URL; }, 10);
+          });
+        }
+        if (directQrImg && !directQrImg.getAttribute("src")) {
+          directQrImg.src = "/assets/upi-qr.png";
+        }
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", setupQrFunnel);
+      } else {
+        setupQrFunnel();
+      }
+      setTimeout(setupQrFunnel, 500);
+    })();
+  </script>
+  <!-- QR_FUNNEL_ONLY_END -->
+
+  <!-- WIZARD_TABS_V3_START -->
+  <style>
+    .wiz-stepper {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .wiz-tab {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 11px 10px;
+      border-radius: 13px;
+      border: 1.5px solid rgba(36, 41, 51, 0.12);
+      background: rgba(255, 255, 255, 0.78);
+      color: #647082;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .wiz-tab .wiz-n {
+      width: 21px;
+      height: 21px;
+      border-radius: 50%;
+      background: #e2e6ee;
+      color: #343b48;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .wiz-tab.active {
+      background: linear-gradient(135deg, #242933, #171b22);
+      color: #f5db84;
+      border-color: #c8a02e;
+      box-shadow: 0 8px 20px rgba(36, 41, 51, 0.16);
+    }
+    .wiz-tab.active .wiz-n { background: #c8a02e; color: #181c24; }
+    .wiz-tab.done {
+      border-color: rgba(21, 128, 61, 0.45);
+      color: #166534;
+      background: rgba(240, 253, 244, 0.9);
+    }
+    .wiz-tab.done .wiz-n { background: #16a34a; color: #ffffff; }
+    .wiz-hidden { display: none !important; }
+    .wiz-nav {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .wiz-btn-back {
+      flex: 0.75;
+      padding: 13px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(36, 41, 51, 0.18);
+      background: #ffffff;
+      color: #242933;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .wiz-btn-next {
+      flex: 1.5;
+      padding: 13px 16px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(135deg, #d7b13f, #a67f17);
+      color: #ffffff;
+      font-size: 14.5px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(166, 127, 23, 0.25);
+    }
+    .wiz-summary-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 11px 13px;
+      border-radius: 12px;
+      background: rgba(36, 41, 51, 0.05);
+      border: 1px solid rgba(36, 41, 51, 0.12);
+      margin-bottom: 12px;
+      font-size: 12.5px;
+    }
+    .wiz-summary-bar button {
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(36, 41, 51, 0.18);
+      background: #ffffff;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .ongoing-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      color: #ffffff;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 7px;
+      box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3);
+    }
+    .ongoing-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #bbf7d0;
+      animation: ogPulse 1.4s infinite;
+    }
+    @keyframes ogPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.75); }
+    }
+    .mod-card.is-ongoing {
+      border-color: rgba(22, 163, 74, 0.65);
+      background: linear-gradient(180deg, #f7fff9, #ffffff);
+    }
+    @media (max-width: 520px) {
+      .wiz-tab { font-size: 11.5px; padding: 9px 6px; gap: 5px; }
+    }
+  </style>
+  <script>
+    (function () {
+      const CACHE_KEY = "sp_portal_wizard_cache_v3";
+      const TODAY_KEY = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+      let activeStep = 1;
+      let restoredOnce = false;
+
+      const modulesGrid = document.getElementById("modulesGrid");
+      const orderForm = document.getElementById("orderForm");
+      const modCardContainer = modulesGrid ? modulesGrid.closest(".card") : null;
+      const formCardContainer = orderForm ? orderForm.closest(".card") : null;
+      const formGrid = orderForm ? orderForm.querySelector(".form-grid") : null;
+      const paySection = document.getElementById("paidAuthBox") || document.getElementById("paymentBox");
+      const refundBox = document.getElementById("refundNotice");
+      const submitBtn = document.getElementById("submitBtn");
+      const statusMsg = document.getElementById("statusMsg");
+      const formTitleEl = formCardContainer ? formCardContainer.querySelector("h2") : null;
+      const formStepBadge = formCardContainer ? formCardContainer.querySelector(".step-num") : null;
+
+      if (!modCardContainer || !formCardContainer || !orderForm) return;
+
+      function readCache() {
+        try { return JSON.parse(localStorage.getItem(CACHE_KEY) || "{}"); } catch { return {}; }
+      }
+
+      function writeCache(extra) {
+        const prev = readCache();
+        const modId = (typeof selectedModule !== "undefined" && selectedModule && selectedModule.id) || prev.selectedModuleId || "";
+        const utrVal = (document.getElementById("utrNumber")?.value || "").trim();
+        const utrByModule = { ...(prev.utrByModule || {}) };
+        if (modId) utrByModule[modId] = utrVal;
+        const next = {
+          ...prev,
+          savedDay: TODAY_KEY,
+          selectedModuleId: modId,
+          activeStep,
+          studentName: document.getElementById("studentName")?.value || "",
+          usn: document.getElementById("usn")?.value || "",
+          branch: document.getElementById("branch")?.value || "",
+          section: document.getElementById("section")?.value || "",
+          labDate: document.getElementById("labDate")?.value || "",
+          labTime: document.getElementById("labTime")?.value || "",
+          utrNumber: utrVal,
+          utrByModule,
+          accessCode: document.getElementById("accessCode")?.value || "",
+          ...(extra || {})
+        };
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify(next)); } catch {}
+      }
+
+      const stepper = document.createElement("div");
+      stepper.id = "wizardStepper";
+      stepper.className = "wiz-stepper";
+      stepper.innerHTML =
+        "<button type=\"button\" class=\"wiz-tab active\" data-step=\"1\"><span class=\"wiz-n\">1</span><span>Module</span></button>" +
+        "<button type=\"button\" class=\"wiz-tab\" data-step=\"2\"><span class=\"wiz-n\">2</span><span>Details</span></button>" +
+        "<button type=\"button\" class=\"wiz-tab\" data-step=\"3\"><span class=\"wiz-n\">3</span><span>Payment</span></button>";
+      modCardContainer.parentElement.insertBefore(stepper, modCardContainer);
+
+      const step1Nav = document.createElement("div");
+      step1Nav.className = "wiz-nav";
+      step1Nav.innerHTML = "<button type=\"button\" id=\"wizStep1Next\" class=\"wiz-btn-next\">Continue to Details &rarr;</button>";
+      modCardContainer.appendChild(step1Nav);
+
+      const step2Nav = document.createElement("div");
+      step2Nav.id = "wizStep2Nav";
+      step2Nav.className = "wiz-nav";
+      step2Nav.innerHTML =
+        "<button type=\"button\" id=\"wizStep2Back\" class=\"wiz-btn-back\">&larr; Module</button>" +
+        "<button type=\"button\" id=\"wizStep2Next\" class=\"wiz-btn-next\">Continue to Payment &rarr;</button>";
+      if (formGrid) formGrid.insertAdjacentElement("afterend", step2Nav);
+
+      const step3Summary = document.createElement("div");
+      step3Summary.id = "wizStep3Summary";
+      step3Summary.className = "wiz-summary-bar wiz-hidden";
+      if (formGrid) formGrid.insertAdjacentElement("beforebegin", step3Summary);
+
+      const step3BackWrap = document.createElement("div");
+      step3BackWrap.id = "wizStep3BackWrap";
+      step3BackWrap.className = "wiz-nav wiz-hidden";
+      step3BackWrap.style.marginTop = "10px";
+      step3BackWrap.innerHTML = "<button type=\"button\" id=\"wizStep3Back\" class=\"wiz-btn-back\" style=\"flex:1\">&larr; Back to Edit Details</button>";
+      if (statusMsg) statusMsg.insertAdjacentElement("afterend", step3BackWrap);
+
+      function isPaidModule(mod) {
+        if (!mod) return false;
+        if (mod.accessMode === "FREE" || mod.accessMode === "DONATION") return false;
+        return Number(mod.priceInr || 0) > 0;
+      }
+
+      function applyModuleFieldVisibility() {
+        const mod = (typeof selectedModule !== "undefined") ? selectedModule : null;
+        const vf = (mod && mod.visibleFields) ? mod.visibleFields : { name: true, usn: true, branch: true, section: true, date: true, time: true, branchLabel: "Branch" };
+        const mapping = [
+          { id: "studentName", show: vf.name !== false },
+          { id: "usn", show: vf.usn !== false },
+          { id: "branch", show: vf.branch !== false },
+          { id: "section", show: vf.section !== false },
+          { id: "labDate", show: vf.date !== false },
+          { id: "labTime", show: vf.time !== false }
+        ];
+        for (const item of mapping) {
+          const inp = document.getElementById(item.id);
+          if (!inp || !inp.parentElement) continue;
+          inp.parentElement.classList.toggle("wiz-hidden", !item.show);
+          inp.required = item.show;
+        }
+        const branchLbl = document.querySelector("label[for=\"branch\"]");
+        if (branchLbl) branchLbl.textContent = vf.branchLabel === "Class" ? "Class / Branch" : "Branch";
+      }
+
+      function decorateOngoingBadges() {
+        if (typeof portalConfig === "undefined" || !portalConfig || !Array.isArray(portalConfig.modules)) return;
+        const cards = modulesGrid.querySelectorAll(".mod-card");
+        cards.forEach((card, i) => {
+          const mod = portalConfig.modules[i];
+          if (!mod) return;
+          card.dataset.modId = mod.id;
+          const existing = card.querySelector(".ongoing-pill");
+          if (mod.isOngoing) {
+            card.classList.add("is-ongoing");
+            if (!existing) {
+              const pill = document.createElement("div");
+              pill.className = "ongoing-pill";
+              pill.innerHTML = "<span class=\"ongoing-dot\"></span><span>" + String(mod.badgeLabel || "ONGOING") + "</span>";
+              card.insertBefore(pill, card.firstChild);
+            }
+          } else {
+            card.classList.remove("is-ongoing");
+            if (existing) existing.remove();
+          }
+        });
+      }
+
+      function validateDetailsStep(showNative) {
+        const visibleInputs = formGrid ? Array.from(formGrid.querySelectorAll("input")).filter((el) => !el.parentElement.classList.contains("wiz-hidden")) : [];
+        for (const inp of visibleInputs) {
+          if (!inp.value.trim()) {
+            if (showNative) inp.reportValidity();
+            return false;
+          }
+        }
+        const usnVal = (document.getElementById("usn")?.value || "").trim().toUpperCase();
+        if (usnVal && !/^[A-Z0-9]{5,20}$/.test(usnVal)) {
+          if (showNative) alert("Enter a valid alphanumeric USN (5-20 characters).");
+          return false;
+        }
+        return true;
+      }
+
+      function syncModuleUtrFromCache() {
+        const mod = (typeof selectedModule !== "undefined") ? selectedModule : null;
+        if (!mod) return;
+        const c = readCache();
+        const utrInp = document.getElementById("utrNumber");
+        if (utrInp && c.utrByModule && Object.prototype.hasOwnProperty.call(c.utrByModule, mod.id)) {
+          utrInp.value = c.utrByModule[mod.id] || "";
+          const cnt = document.getElementById("utrCount");
+          if (cnt) cnt.textContent = utrInp.value.length + " / 12 digits";
+        }
+      }
+
+      function renderStep(step, save) {
+        const mod = (typeof selectedModule !== "undefined") ? selectedModule : null;
+        if (step > 1 && (!mod || !mod.ready)) step = 1;
+        if (step === 3 && !validateDetailsStep(false)) step = 2;
+        activeStep = step;
+
+        applyModuleFieldVisibility();
+        const paid = isPaidModule(mod);
+
+        stepper.querySelectorAll(".wiz-tab").forEach((btn) => {
+          const s = Number(btn.dataset.step);
+          btn.classList.toggle("active", s === activeStep);
+          btn.classList.toggle("done", s < activeStep);
+          if (s === 3) {
+            const labelSpan = btn.querySelectorAll("span")[1];
+            if (labelSpan) labelSpan.textContent = paid ? "Payment" : "Unlock";
+          }
+        });
+
+        modCardContainer.classList.toggle("wiz-hidden", activeStep !== 1);
+        formCardContainer.classList.toggle("wiz-hidden", activeStep === 1);
+
+        const step1Btn = document.getElementById("wizStep1Next");
+        if (step1Btn) {
+          step1Btn.textContent = mod ? ("Continue with " + mod.title + " →") : "Select a Module First";
+          step1Btn.disabled = !mod || !mod.ready;
+        }
+
+        if (formGrid) formGrid.classList.toggle("wiz-hidden", activeStep !== 2);
+        step2Nav.classList.toggle("wiz-hidden", activeStep !== 2);
+        const step2NextBtn = document.getElementById("wizStep2Next");
+        if (step2NextBtn) {
+          step2NextBtn.textContent = paid ? "Continue to Payment →" : "Continue to Unlock →";
+        }
+
+        const onStep3 = activeStep === 3;
+        step3Summary.classList.toggle("wiz-hidden", !onStep3);
+        step3BackWrap.classList.toggle("wiz-hidden", !onStep3);
+        if (paySection) paySection.classList.toggle("wiz-hidden", !onStep3);
+        if (refundBox) refundBox.classList.toggle("wiz-hidden", !onStep3 || !paid);
+        if (submitBtn) submitBtn.classList.toggle("wiz-hidden", !onStep3);
+        if (statusMsg) statusMsg.classList.toggle("wiz-hidden", !onStep3);
+
+        if (formTitleEl) {
+          formTitleEl.textContent = onStep3 ? (paid ? "Payment & UTR Verification" : "Confirm & Unlock Download") : "Enter Student Details";
+        }
+        if (formStepBadge) {
+          formStepBadge.textContent = onStep3 ? "3" : "2";
+        }
+
+        if (onStep3 && mod) {
+          const nm = (document.getElementById("studentName")?.value || "").trim();
+          const usn = (document.getElementById("usn")?.value || "").trim().toUpperCase();
+          const feeTxt = paid ? ("Rs." + mod.priceInr) : "FREE";
+          step3Summary.innerHTML =
+            "<div><strong>" + mod.title + "</strong> (" + feeTxt + ")<br><span style=\"color:#647082\">" + nm + " &bull; " + usn + "</span></div>" +
+            "<button type=\"button\" id=\"wizQuickEditBtn\">Edit</button>";
+          document.getElementById("wizQuickEditBtn")?.addEventListener("click", () => renderStep(2, true));
+        }
+
+        if (save !== false) writeCache();
+      }
+
+      stepper.querySelectorAll(".wiz-tab").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const target = Number(btn.dataset.step);
+          if (target === 1) return renderStep(1, true);
+          if (target === 2) {
+            if (typeof selectedModule === "undefined" || !selectedModule || !selectedModule.ready) return;
+            return renderStep(2, true);
+          }
+          if (target === 3) {
+            if (!validateDetailsStep(true)) return;
+            return renderStep(3, true);
+          }
+        });
+      });
+
+      document.getElementById("wizStep1Next")?.addEventListener("click", () => {
+        if (typeof selectedModule === "undefined" || !selectedModule || !selectedModule.ready) return;
+        renderStep(2, true);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+      document.getElementById("wizStep2Back")?.addEventListener("click", () => renderStep(1, true));
+      document.getElementById("wizStep2Next")?.addEventListener("click", () => {
+        if (!validateDetailsStep(true)) return;
+        renderStep(3, true);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+      document.getElementById("wizStep3Back")?.addEventListener("click", () => renderStep(2, true));
+
+      ["studentName", "usn", "branch", "section", "labDate", "labTime", "utrNumber", "accessCode"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener("input", () => writeCache());
+      });
+
+      function restoreFromCache() {
+        if (restoredOnce) return;
+        if (typeof portalConfig === "undefined" || !portalConfig || !Array.isArray(portalConfig.modules) || !portalConfig.modules.length) return;
+        restoredOnce = true;
+        decorateOngoingBadges();
+
+        const c = readCache();
+        const setIf = (id, val) => {
+          const el = document.getElementById(id);
+          if (el && val) el.value = val;
+        };
+        setIf("studentName", c.studentName);
+        setIf("usn", c.usn);
+        setIf("branch", c.branch);
+        setIf("section", c.section);
+        if (c.savedDay === TODAY_KEY) {
+          if (c.labDate) setIf("labDate", c.labDate);
+          if (c.labTime) setIf("labTime", c.labTime);
+        }
+        setIf("accessCode", c.accessCode);
+
+        if (c.selectedModuleId) {
+          const cards = modulesGrid.querySelectorAll(".mod-card");
+          const targetIdx = portalConfig.modules.findIndex((m) => m.id === c.selectedModuleId && m.ready);
+          if (targetIdx !== -1 && cards[targetIdx]) {
+            cards[targetIdx].click();
+          }
+        }
+
+        const activeId = (typeof selectedModule !== "undefined" && selectedModule && selectedModule.id) || c.selectedModuleId || "";
+        const savedUtr = (c.utrByModule && activeId && c.utrByModule[activeId]) || c.utrNumber || "";
+        const utrEl = document.getElementById("utrNumber");
+        if (utrEl && savedUtr) {
+          utrEl.value = savedUtr;
+          const cnt = document.getElementById("utrCount");
+          if (cnt) cnt.textContent = savedUtr.length + " / 12 digits";
+        }
+
+        const savedStep = Number(c.activeStep) || 1;
+        renderStep(savedStep >= 1 && savedStep <= 3 ? savedStep : 1, false);
+      }
+
+      modulesGrid.addEventListener("click", () => {
+        setTimeout(() => {
+          decorateOngoingBadges();
+          syncModuleUtrFromCache();
+          renderStep(activeStep, true);
+        }, 20);
+      });
+
+      const obs = new MutationObserver(() => {
+        decorateOngoingBadges();
+        if (!restoredOnce) setTimeout(restoreFromCache, 30);
+      });
+      obs.observe(modulesGrid, { childList: true });
+
+      setTimeout(() => {
+        decorateOngoingBadges();
+        restoreFromCache();
+        if (!restoredOnce) renderStep(1, false);
+      }, 450);
+    })();
+  </script>
+  <!-- WIZARD_TABS_V3_END -->
+
+  <!-- PORTAL_ACCESS_V4_START -->
+  <style>
+    .wv-banner {
+      position: sticky;
+      top: 0;
+      z-index: 99990;
+      background: linear-gradient(135deg, #1e2430, #2c3445);
+      color: #ffffff;
+      border-bottom: 2px solid #c8a02e;
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.2);
+    }
+    .wv-banner-text { flex: 1; min-width: 190px; line-height: 1.35; }
+    .wv-banner-text strong { color: #f5db84; }
+    .wv-banner-actions { display: flex; gap: 7px; align-items: center; }
+    .wv-btn {
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1px solid rgba(245, 219, 132, 0.55);
+      background: #c8a02e;
+      color: #171b22;
+      font-size: 12px;
+      font-weight: 800;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .wv-btn-ghost {
+      background: transparent;
+      color: #f5db84;
+      border-color: rgba(245, 219, 132, 0.4);
+    }
+    .wv-close {
+      background: none;
+      border: none;
+      color: #cbd5e1;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0 4px;
+    }
+    .recover-top-btn {
+      padding: 7px 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(200, 160, 46, 0.55);
+      background: linear-gradient(135deg, #242933, #171b22);
+      color: #f5db84;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .recover-top-btn:hover { opacity: 0.92; }
+    .rec-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 20, 28, 0.66);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100001;
+    }
+    .rec-bg.open { display: flex; }
+    .rec-card {
+      width: 100%;
+      max-width: 460px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: #ffffff;
+      border-radius: 20px;
+      border: 1px solid rgba(200, 160, 46, 0.45);
+      padding: 20px;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.3);
+      color: #242933;
+    }
+    .rec-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .rec-head h3 { margin: 0; font-size: 17px; font-weight: 800; }
+    .rec-row { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .rec-order {
+      margin-top: 10px;
+      padding: 11px 12px;
+      border-radius: 12px;
+      background: #f8f9fb;
+      border: 1px solid rgba(36, 41, 51, 0.12);
+    }
+    .rec-file {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed rgba(36, 41, 51, 0.12);
+    }
+    .rec-dl-pdf {
+      padding: 7px 11px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #d7b13f, #a67f17);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .rec-dl-src {
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: #242933;
+      color: #f5db84;
+      border: 1px solid rgba(200, 160, 46, 0.55);
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    @media (max-width: 480px) {
+      .rec-row { grid-template-columns: 1fr; }
+    }
+  </style>
+
+  <div id="recoverModal" class="rec-bg" role="dialog" aria-modal="true" aria-label="My Unlocked Files">
+    <div class="rec-card">
+      <div class="rec-head">
+        <h3>My Unlocked Files</h3>
+        <button id="recCloseBtn" type="button" style="border:1px solid rgba(36,41,51,0.16);background:#fff;border-radius:8px;padding:5px 10px;font-weight:700;cursor:pointer">Close</button>
+      </div>
+      <p style="margin:0 0 12px;font-size:12.5px;color:#57606f">Enter your USN and the <strong>last 4 digits</strong> of any paid 12-digit UTR to re-download all your unlocked PDFs &amp; <code>.m</code> files.</p>
+      <form id="recoverForm">
+        <div class="rec-row">
+          <div><label for="recUsn">USN</label><input id="recUsn" required placeholder="e.g. 26BTRCN216" style="text-transform:uppercase" /></div>
+          <div><label for="recUtr4">Last 4 Digits of UTR</label><input id="recUtr4" required inputmode="numeric" maxlength="4" placeholder="e.g. 5678" /></div>
+        </div>
+        <button id="recSubmitBtn" type="submit" style="width:100%;padding:11px;border-radius:11px;border:none;background:linear-gradient(135deg,#242933,#171b22);color:#f5db84;font-size:13.5px;font-weight:800;cursor:pointer">Find My Files</button>
+      </form>
+      <div id="recStatus" style="margin-top:10px;font-size:12.5px;font-weight:600"></div>
+      <div id="recResults"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // A. WhatsApp / Instagram / In-App WebView Escape Banner
+      const ua = navigator.userAgent || "";
+      const isInAppWebView = /WhatsApp|Instagram|FBAN|FBAV|FB_IAB|Snapchat|LinkedInApp|MicroMessenger|Line\/|;\s*wv\)/i.test(ua);
+      const isAndroid = /Android/i.test(ua);
+      const isIOS = /iPhone|iPad|iPod/i.test(ua);
+      const forceBannerTest = new URLSearchParams(window.location.search).get("wv") === "1";
+
+      if ((isInAppWebView || forceBannerTest) && !document.getElementById("wvEscapeBanner")) {
+        const browserName = isIOS ? "Safari" : "Chrome";
+        const bar = document.createElement("div");
+        bar.id = "wvEscapeBanner";
+        bar.className = "wv-banner";
+        const chromeIntent = "intent://" + window.location.host + window.location.pathname + window.location.search + "#Intent;scheme=" + window.location.protocol.replace(":", "") + ";package=com.android.chrome;end";
+        bar.innerHTML =
+          "<div class=\"wv-banner-text\"><strong>In-App Browser Detected:</strong> Downloads &amp; QR save often fail here. Open in <strong>" + browserName + "</strong>" + (isIOS ? " (tap the Safari icon or copy link)." : ".") + "</div>" +
+          "<div class=\"wv-banner-actions\">" +
+            (isAndroid ? ("<a class=\"wv-btn\" href=\"" + chromeIntent + "\">Open in Chrome</a>") : "") +
+            "<button type=\"button\" id=\"wvCopyLinkBtn\" class=\"wv-btn " + (isAndroid ? "wv-btn-ghost" : "") + "\">Copy Link</button>" +
+            "<button type=\"button\" id=\"wvDismissBtn\" class=\"wv-close\" aria-label=\"Dismiss\">&times;</button>" +
+          "</div>";
+        document.body.insertBefore(bar, document.body.firstChild);
+
+        document.getElementById("wvCopyLinkBtn")?.addEventListener("click", async function () {
+          try {
+            await navigator.clipboard.writeText(window.location.href);
+            this.textContent = "Link Copied!";
+            setTimeout(() => { this.textContent = "Copy Link"; }, 2200);
+          } catch {
+            prompt("Copy this link and open in " + browserName + ":", window.location.href);
+          }
+        });
+        document.getElementById("wvDismissBtn")?.addEventListener("click", () => bar.remove());
+      }
+
+      // B. Top-Bar "Already Paid? Re-Download" Recovery Drawer
+      const topbar = document.querySelector(".topbar");
+      const recModal = document.getElementById("recoverModal");
+      const recUsn = document.getElementById("recUsn");
+      const recUtr4 = document.getElementById("recUtr4");
+      const recStatus = document.getElementById("recStatus");
+      const recResults = document.getElementById("recResults");
+
+      if (topbar && !document.getElementById("openRecoverBtn")) {
+        const btn = document.createElement("button");
+        btn.id = "openRecoverBtn";
+        btn.type = "button";
+        btn.className = "recover-top-btn";
+        btn.textContent = "Already Paid? Re-Download";
+        btn.addEventListener("click", () => {
+          const curUsn = (document.getElementById("usn")?.value || "").trim().toUpperCase();
+          if (curUsn && !recUsn.value) recUsn.value = curUsn;
+          recModal.classList.add("open");
+          (recUsn.value ? recUtr4 : recUsn).focus();
+        });
+        const actionsWrap = topbar.querySelector(".topbar-actions");
+        if (actionsWrap) {
+          actionsWrap.insertBefore(btn, actionsWrap.firstChild);
+        } else {
+          const adminLink = topbar.querySelector(".admin-link, .admin-btn, a[href=\"/admin\"]");
+          const wrap = document.createElement("div");
+          wrap.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap";
+          wrap.appendChild(btn);
+          if (adminLink && adminLink.parentElement === topbar) {
+            topbar.insertBefore(wrap, adminLink);
+            wrap.appendChild(adminLink);
+          } else {
+            topbar.appendChild(wrap);
+          }
+        }
+      }
+
+      document.getElementById("recCloseBtn")?.addEventListener("click", () => recModal.classList.remove("open"));
+      recModal?.addEventListener("click", (ev) => { if (ev.target === recModal) recModal.classList.remove("open"); });
+      document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") recModal?.classList.remove("open"); });
+
+      document.getElementById("recoverForm")?.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const usn = recUsn.value.trim().toUpperCase();
+        const utrLast4 = recUtr4.value.replace(/\D/g, "");
+        recStatus.textContent = "Searching unlocked files...";
+        recStatus.style.color = "#57606f";
+        recResults.innerHTML = "";
+        try {
+          const res = await fetch("/api/orders/recover", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ usn, utrLast4 })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) {
+            recStatus.textContent = data.error || "No matching unlocked orders found.";
+            recStatus.style.color = "#b91c1c";
+            return;
+          }
+          recStatus.textContent = "Found " + data.orders.length + " unlocked module(s) for " + (data.studentName || data.usn) + ":";
+          recStatus.style.color = "#15803d";
+          for (const ord of data.orders) {
+            const box = document.createElement("div");
+            box.className = "rec-order";
+            const dt = new Date(ord.createdAt).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+            const head = document.createElement("div");
+            head.innerHTML = "<strong>" + ord.moduleTitle + "</strong> <span style=\"font-size:11.5px;color:#647082\">&bull; " + dt + " &bull; UTR " + ord.utrMasked + "</span>";
+            box.appendChild(head);
+            for (const f of ord.files) {
+              const row = document.createElement("div");
+              row.className = "rec-file";
+              const info = document.createElement("div");
+              info.innerHTML = "<div style=\"font-size:12.5px;font-weight:700\">" + f.slotLabel + "</div><div style=\"font-size:11px;color:#647082;font-family:monospace\">" + f.filename + "</div>";
+              const btns = document.createElement("div");
+              btns.style.cssText = "display:flex;gap:6px;flex-wrap:wrap";
+              const aPdf = document.createElement("a");
+              aPdf.className = "rec-dl-pdf";
+              aPdf.href = f.downloadUrl;
+              aPdf.setAttribute("download", f.filename);
+              aPdf.textContent = "Download PDF";
+              btns.appendChild(aPdf);
+              if (f.sourceUrl) {
+                const aSrc = document.createElement("a");
+                aSrc.className = "rec-dl-src";
+                aSrc.href = f.sourceUrl;
+                aSrc.setAttribute("download", f.sourceFilename || "script.m");
+                aSrc.textContent = "Source (.m)";
+                btns.appendChild(aSrc);
+              }
+              row.appendChild(info);
+              row.appendChild(btns);
+              box.appendChild(row);
+            }
+            recResults.appendChild(box);
+          }
+        } catch {
+          recStatus.textContent = "Network error. Please retry.";
+          recStatus.style.color = "#b91c1c";
+        }
+      });
+
+      // C. Direct Module Deep-Links (?lab=lab-3-exercises or ?lab=ongoing)
+      const params = new URLSearchParams(window.location.search);
+      const labParam = (params.get("lab") || params.get("module") || "").trim().toLowerCase();
+      let deepLinkDone = false;
+
+      function normKey(s) {
+        return String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+      }
+
+      function applyDeepLink() {
+        if (!labParam || deepLinkDone) return;
+        if (typeof portalConfig === "undefined" || !portalConfig || !Array.isArray(portalConfig.modules) || !portalConfig.modules.length) return;
+        const grid = document.getElementById("modulesGrid");
+        if (!grid) return;
+        const cards = grid.querySelectorAll(".mod-card");
+        if (!cards.length) return;
+
+        const mods = portalConfig.modules;
+        let targetIdx = -1;
+        if (labParam === "ongoing" || labParam === "active" || labParam === "latest") {
+          targetIdx = mods.findIndex((m) => m.isOngoing && m.ready);
+        }
+        if (targetIdx === -1) {
+          targetIdx = mods.findIndex((m) => m.ready && (String(m.slug || "").toLowerCase() === labParam || String(m.id || "").toLowerCase() === labParam));
+        }
+        if (targetIdx === -1) {
+          const nk = normKey(labParam);
+          targetIdx = mods.findIndex((m) => m.ready && (normKey(m.slug) === nk || normKey(m.title).includes(nk)));
+        }
+
+        if (targetIdx !== -1 && cards[targetIdx]) {
+          deepLinkDone = true;
+          cards[targetIdx].click();
+          setTimeout(() => {
+            const tab2 = document.querySelector("#wizardStepper .wiz-tab[data-step=\"2\"]");
+            if (tab2) tab2.click();
+            else {
+              const btn1 = document.getElementById("wizStep1Next");
+              if (btn1) btn1.click();
+            }
+          }, 90);
+        }
+      }
+
+      if (labParam) {
+        const grid = document.getElementById("modulesGrid");
+        if (grid) {
+          new MutationObserver(() => setTimeout(applyDeepLink, 140)).observe(grid, { childList: true });
+        }
+        setTimeout(applyDeepLink, 650);
+        setTimeout(applyDeepLink, 1200);
+      }
+    })();
+  </script>
+  <!-- PORTAL_ACCESS_V4_END -->
+<!-- SP_FX_BODY_START -->
+<div id="sp-live-bg" aria-hidden="true">
+  <span class="sp-orb sp-orb-1"></span>
+  <span class="sp-orb sp-orb-2"></span>
+  <span class="sp-orb sp-orb-3"></span>
+</div>
+<button id="sp-theme-toggle" type="button" aria-label="Toggle light and dark theme" title="Toggle theme"></button>
+<div id="sp-tick-overlay" aria-live="polite">
+  <div class="sp-tick-card">
+    <div id="sp-tick-wrap" class="sp-tick-wrap">
+      <span class="sp-tick-pulse"></span>
+      <svg class="sp-tick-svg" viewBox="0 0 52 52" fill="none">
+        <circle class="sp-tick-circle" cx="26" cy="26" r="24" stroke="currentColor" stroke-width="3"></circle>
+        <path class="sp-tick-check" d="M15 27.2 L22.5 34.5 L37.5 18.5" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"></path>
+      </svg>
+    </div>
+    <p id="sp-tick-msg" class="sp-tick-msg">Payment Verified</p>
+  </div>
+</div>
+<script>
+(function(){
+  var root = document.documentElement;
+  var btn = document.getElementById('sp-theme-toggle');
+  function syncIcon() {
+    btn.textContent = root.getAttribute('data-theme') === 'dark' ? '☀' : '☾';
+  }
+  syncIcon();
+  btn.addEventListener('click', function(ev) {
+    var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    var apply = function() {
+      root.setAttribute('data-theme', next);
+      localStorage.setItem('portal_theme', next);
+      syncIcon();
+    };
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return apply();
+    var x = ev.clientX || innerWidth - 40;
+    var y = ev.clientY || innerHeight - 40;
+    var r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    var vt = document.startViewTransition(apply);
+    vt.ready.then(function() {
+      root.animate(
+        { clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + r + 'px at ' + x + 'px ' + y + 'px)'] },
+        { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' }
+      );
+    });
+  });
+  var overlay = document.getElementById('sp-tick-overlay');
+  var wrap = document.getElementById('sp-tick-wrap');
+  var msgEl = document.getElementById('sp-tick-msg');
+  var timer = null;
+  overlay.addEventListener('click', function() { overlay.classList.remove('is-open'); });
+  window.playSuccessTick = function(message, durationMs) {
+    msgEl.textContent = message || 'Payment Verified';
+    overlay.classList.add('is-open');
+    wrap.classList.remove('is-active');
+    void wrap.offsetWidth;
+    wrap.classList.add('is-active');
+    clearTimeout(timer);
+    timer = setTimeout(function() { overlay.classList.remove('is-open'); }, durationMs || 2200);
+  };
+})();
+</script>
+<!-- SP_FX_BODY_END -->
+</body>
+</html>

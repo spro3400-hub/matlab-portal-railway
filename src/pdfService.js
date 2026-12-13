@@ -45,7 +45,15 @@ export function normalizeStampConfig(raw) {
     extraMaskY: num(src.extraMaskY, 0),
     extraMaskW: num(src.extraMaskW, 0),
     extraMaskH: num(src.extraMaskH, 0),
-    extraMaskText: toWinAnsiSafe(src.extraMaskText || "")
+    extraMaskText: toWinAnsiSafe(src.extraMaskText || ""),
+    showName: src.showName !== false,
+    showUsn: src.showUsn !== false,
+    showBranch: src.showBranch !== false,
+    showSection: src.showSection !== false,
+    showDate: src.showDate !== false,
+    showTime: src.showTime !== false,
+    branchLabel: src.branchLabel === "Class" ? "Class" : "Branch",
+    wipeMode: ["full", "auto", "4", "5", "6"].includes(String(src.wipeMode || "")) ? String(src.wipeMode) : "full"
   };
 }
 
@@ -96,66 +104,93 @@ export async function stampStudentPdf(pdfBytes, details, stampEnabled = true, st
   const safeSection = toWinAnsiSafe(details.section).toUpperCase();
   const safeDate = toWinAnsiSafe(details.labDate);
   const safeTime = toWinAnsiSafe(details.labTime);
-  const safeTitle = toWinAnsiSafe(details.generatedFilename || `${safeName}_${safeUsn}`).replace(/\.pdf$/i, "");
+  const safeTitle = toWinAnsiSafe(details.generatedFilename || (safeName + "_" + safeUsn)).replace(/\.pdf$/i, "");
 
-  const cfg = normalizeStampConfig(stampConfig);
+  const rawCfg = stampConfig && typeof stampConfig === "object" ? stampConfig : {};
+  const cfg = { ...normalizeStampConfig(rawCfg), ...rawCfg };
 
-  if (stampEnabled && pdfDoc.getPageCount() > 0) {
+  const showName = cfg.showName !== false;
+  const showUsn = cfg.showUsn !== false;
+  const showBranch = cfg.showBranch !== false;
+  const showSection = cfg.showSection !== false;
+  const showDate = cfg.showDate !== false;
+  const showTime = cfg.showTime !== false;
+  const branchLabel = cfg.branchLabel === "Class" ? "Class" : "Branch";
+
+  const lines = [];
+  if (showName) lines.push("Name: " + safeName);
+  if (showUsn) lines.push("USN: " + safeUsn);
+  if (showBranch) lines.push(branchLabel + ": " + safeBranch);
+  if (showSection) lines.push("Section: " + safeSection);
+  if (showDate) lines.push("Date: " + safeDate);
+  if (showTime) lines.push("Time: " + safeTime);
+
+  if (stampEnabled && pdfDoc.getPageCount() > 0 && lines.length > 0) {
     const page = pdfDoc.getPage(0);
     const { width, height } = page.getSize();
 
-    const yStart = height - cfg.topOffset;
-    const wipeY = Math.max(0, yStart - cfg.lineGap * 5 - cfg.wipeYOffset);
-    const wipeWidth = Math.min(width - cfg.wipeX, cfg.wipeWidth);
+    const x = Number.isFinite(Number(cfg.x)) ? Number(cfg.x) : 31;
+    const topOffset = Number.isFinite(Number(cfg.topOffset)) ? Number(cfg.topOffset) : 47.88;
+    const lineGap = Number.isFinite(Number(cfg.lineGap)) ? Number(cfg.lineGap) : 23;
+    const fontSize = Number.isFinite(Number(cfg.fontSize)) ? Number(cfg.fontSize) : 11;
+    const wipeX = Number.isFinite(Number(cfg.wipeX)) ? Number(cfg.wipeX) : 26;
+    const wipeYOffset = Number.isFinite(Number(cfg.wipeYOffset)) ? Number(cfg.wipeYOffset) : 12;
+    const wipeWidth = Number.isFinite(Number(cfg.wipeWidth)) ? Math.min(width - wipeX, Number(cfg.wipeWidth)) : Math.max(300, width - 56);
+    const yStart = height - topOffset;
+
+    const wipeMode = String(cfg.wipeMode || "full");
+    let wipeLines = 6;
+    if (wipeMode === "auto") wipeLines = lines.length;
+    else if (wipeMode === "4" || wipeMode === "5" || wipeMode === "6") wipeLines = Number(wipeMode);
+    const wipeHeight = (wipeLines === 6 && Number.isFinite(Number(cfg.wipeHeight)))
+      ? Number(cfg.wipeHeight)
+      : Math.max(24, (wipeLines - 1) * lineGap + fontSize + wipeYOffset + 12);
+    const wipeY = Number.isFinite(Number(cfg.wipeY))
+      ? Number(cfg.wipeY)
+      : Math.max(0, yStart - (wipeLines - 1) * lineGap - wipeYOffset);
 
     page.drawRectangle({
-      x: cfg.wipeX,
+      x: wipeX,
       y: wipeY,
       width: wipeWidth,
-      height: cfg.wipeHeight,
+      height: wipeHeight,
       color: rgb(1, 1, 1)
     });
 
     const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
     const textColor = rgb(0.12941, 0.12941, 0.12941);
 
-    const lines = [
-      `Name: ${safeName}`,
-      `USN: ${safeUsn}`,
-      `Branch: ${safeBranch}`,
-      `Section: ${safeSection}`,
-      `Date: ${safeDate}`,
-      `Time: ${safeTime}`
-    ];
-
     lines.forEach((line, idx) => {
       page.drawText(line, {
-        x: cfg.x,
-        y: yStart - idx * cfg.lineGap,
-        size: cfg.fontSize,
+        x,
+        y: yStart - idx * lineGap,
+        size: fontSize,
         font,
         color: textColor
       });
     });
 
-    if (cfg.extraMaskPage > 0 && cfg.extraMaskPage <= pdfDoc.getPageCount() && cfg.extraMaskW > 0 && cfg.extraMaskH > 0) {
-      const targetPage = pdfDoc.getPage(cfg.extraMaskPage - 1);
+    const extraPage = Number(cfg.extraMaskPage || 0);
+    const extraW = Number(cfg.extraMaskW || 0);
+    const extraH = Number(cfg.extraMaskH || 0);
+    if (extraPage > 0 && extraPage <= pdfDoc.getPageCount() && extraW > 0 && extraH > 0) {
+      const targetPage = pdfDoc.getPage(extraPage - 1);
       targetPage.drawRectangle({
-        x: cfg.extraMaskX,
-        y: cfg.extraMaskY,
-        width: cfg.extraMaskW,
-        height: cfg.extraMaskH,
+        x: Number(cfg.extraMaskX || 0),
+        y: Number(cfg.extraMaskY || 0),
+        width: extraW,
+        height: extraH,
         color: rgb(1, 1, 1)
       });
       if (cfg.extraMaskText) {
-        const replaced = cfg.extraMaskText
+        const replaced = String(cfg.extraMaskText)
           .replace(/\{\{NAME\}\}/gi, safeName)
           .replace(/\{\{USN\}\}/gi, safeUsn)
           .replace(/\{\{FIRSTNAME\}\}/gi, safeName.split(/\s+/)[0] || safeName);
         targetPage.drawText(replaced, {
-          x: cfg.extraMaskX + 2,
-          y: cfg.extraMaskY + 3,
-          size: Math.max(8, cfg.fontSize - 1),
+          x: Number(cfg.extraMaskX || 0) + 2,
+          y: Number(cfg.extraMaskY || 0) + 3,
+          size: Math.max(8, fontSize - 1),
           font,
           color: textColor
         });
@@ -163,16 +198,13 @@ export async function stampStudentPdf(pdfBytes, details, stampEnabled = true, st
     }
   }
 
-  const jitterMs = crypto.randomInt(60_000, 1_800_000);
-  const stampDate = new Date(Date.now() - jitterMs);
-
   pdfDoc.setTitle(safeTitle);
   pdfDoc.setAuthor(safeName);
-  pdfDoc.setSubject(`${toWinAnsiSafe(details.moduleTitle)} - ${safeUsn}`);
+  pdfDoc.setSubject(toWinAnsiSafe(details.moduleTitle) + " - " + safeUsn);
   pdfDoc.setCreator("MATLAB Live Editor");
   pdfDoc.setProducer("MATLAB");
-  pdfDoc.setCreationDate(stampDate);
-  pdfDoc.setModificationDate(stampDate);
+  pdfDoc.setCreationDate(new Date());
+  pdfDoc.setModificationDate(new Date());
 
   const outputBytes = await pdfDoc.save();
   return Buffer.from(outputBytes);

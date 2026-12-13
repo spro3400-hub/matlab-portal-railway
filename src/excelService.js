@@ -342,7 +342,7 @@ export async function buildStudentsExcel(orders = [], ipLogs = []) {
   ];
   styleHeaderRow(wsDir.getRow(1));
 
-  const sorted = [...studentMap.values()].sort((a, b) => a.usn.localeCompare(b.usn));
+  const sorted = [...studentMap.values()].sort((a, b) => b.lastSeen.getTime() - a.lastSeen.getTime());
   sorted.forEach((s, idx) => {
     wsDir.addRow({
       sno: idx + 1,
