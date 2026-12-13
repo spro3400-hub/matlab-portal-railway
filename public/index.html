@@ -2896,5 +2896,213 @@ html[data-theme="dark"] .sp-formula {
 })();
 </script>
 <!-- SP_PORTAL_UPGRADE_END -->
+<!-- SP_UI_POLISH_START -->
+<style id="sp-ui-polish-css">
+/* 1. Top Badge Bar — pins DEADLINE TODAY & ONGOING cleanly at top-left above title */
+.sp-badge-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px 0 !important;
+  width: 100%;
+}
+.sp-badge-bar .ongoing-pill,
+.sp-badge-bar .deadline-pill {
+  margin: 0 !important;
+}
+
+/* 2. High-Visibility Red Deadline Styling (Unmistakable in Light & Dark) */
+.deadline-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 4px 11px !important;
+  border-radius: 999px !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.05em !important;
+  text-transform: uppercase !important;
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 55%, #b91c1c 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 16px rgba(220, 38, 38, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.2) inset !important;
+}
+.mod-card.is-deadline {
+  background: linear-gradient(155deg, #fee2e2 0%, #ffe4e6 42%, #fff5f5 100%) !important;
+  border: 2px solid #dc2626 !important;
+  box-shadow: 0 10px 28px rgba(220, 38, 38, 0.28), 0 0 0 3px rgba(239, 68, 68, 0.15) !important;
+  animation: spDeadlineGlow 2.4s ease-in-out infinite;
+}
+.mod-card.is-deadline:hover {
+  border-color: #b91c1c !important;
+  box-shadow: 0 14px 36px rgba(220, 38, 38, 0.38), 0 0 0 4px rgba(239, 68, 68, 0.22) !important;
+}
+@keyframes spDeadlineGlow {
+  0%, 100% { box-shadow: 0 10px 26px rgba(220, 38, 38, 0.25), 0 0 0 2px rgba(239, 68, 68, 0.14); }
+  50%      { box-shadow: 0 12px 34px rgba(220, 38, 38, 0.42), 0 0 0 4px rgba(239, 68, 68, 0.26); }
+}
+
+/* 3. Dark Mode for Module Cards, Step Tabs, Outer Panels & Chips */
+html[data-theme="dark"] .topbar,
+html[data-theme="dark"] .topbar-actions {
+  background: rgba(16, 21, 33, 0.9) !important;
+  border-color: rgba(148, 163, 184, 0.18) !important;
+  color: #f1f5f9 !important;
+}
+
+html[data-theme="dark"] .mod-card {
+  background: linear-gradient(165deg, rgba(22, 28, 43, 0.94) 0%, rgba(15, 20, 31, 0.96) 100%) !important;
+  border: 1.5px solid rgba(148, 163, 184, 0.22) !important;
+  color: #f1f5f9 !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.36) !important;
+}
+html[data-theme="dark"] .mod-card:hover {
+  background: linear-gradient(165deg, rgba(29, 37, 56, 0.96) 0%, rgba(19, 25, 39, 0.98) 100%) !important;
+  border-color: rgba(245, 196, 81, 0.55) !important;
+}
+html[data-theme="dark"] .mod-card.active,
+html[data-theme="dark"] .mod-card.selected,
+html[data-theme="dark"] .mod-card[aria-pressed="true"] {
+  background: linear-gradient(165deg, rgba(36, 33, 24, 0.95) 0%, rgba(19, 23, 35, 0.97) 100%) !important;
+  border-color: #f5c451 !important;
+  box-shadow: 0 0 0 2px rgba(245, 196, 81, 0.3), 0 10px 26px rgba(0, 0, 0, 0.48) !important;
+}
+html[data-theme="dark"] .mod-card.is-ongoing {
+  background: linear-gradient(155deg, rgba(6, 78, 59, 0.36) 0%, rgba(15, 23, 36, 0.95) 75%) !important;
+  border: 1.5px solid rgba(16, 185, 129, 0.68) !important;
+}
+html[data-theme="dark"] .mod-card.is-deadline {
+  background: linear-gradient(155deg, rgba(185, 28, 28, 0.54) 0%, rgba(127, 29, 29, 0.48) 45%, rgba(20, 14, 22, 0.96) 100%) !important;
+  border: 2px solid #ef4444 !important;
+  box-shadow: 0 10px 34px rgba(239, 68, 68, 0.44), 0 0 0 3px rgba(239, 68, 68, 0.24) !important;
+}
+html[data-theme="dark"] .mod-card h3,
+html[data-theme="dark"] .mod-card h4,
+html[data-theme="dark"] .mod-card strong,
+html[data-theme="dark"] .mod-card .mod-title,
+html[data-theme="dark"] .mod-card .title {
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .mod-card p,
+html[data-theme="dark"] .mod-card .mod-desc,
+html[data-theme="dark"] .mod-card .desc,
+html[data-theme="dark"] .mod-card .muted {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] .mod-card .mod-sub,
+html[data-theme="dark"] .mod-card .sub {
+  color: #fbbf24 !important;
+}
+html[data-theme="dark"] .mod-card .sp-dark-chip {
+  background: rgba(148, 163, 184, 0.14) !important;
+  color: #cbd5e1 !important;
+  border: 1px solid rgba(148, 163, 184, 0.24) !important;
+}
+html[data-theme="dark"] .mod-card .sp-dark-chip-green {
+  background: rgba(16, 185, 129, 0.2) !important;
+  color: #6ee7b7 !important;
+  border: 1px solid rgba(16, 185, 129, 0.36) !important;
+}
+html[data-theme="dark"] .sp-dark-surface {
+  background: rgba(13, 18, 29, 0.88) !important;
+  border-color: rgba(148, 163, 184, 0.18) !important;
+  color: #f1f5f9 !important;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.48) !important;
+}
+html[data-theme="dark"] .sp-dark-tab {
+  background: rgba(20, 26, 40, 0.88) !important;
+  border-color: rgba(148, 163, 184, 0.22) !important;
+  color: #cbd5e1 !important;
+}
+html[data-theme="dark"] .sp-dark-tab.active,
+html[data-theme="dark"] .sp-dark-tab.is-active,
+html[data-theme="dark"] .sp-dark-tab[aria-selected="true"] {
+  background: rgba(245, 196, 81, 0.18) !important;
+  border-color: #f5c451 !important;
+  color: #fef3c7 !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mod-card.is-deadline { animation: none !important; }
+}
+</style>
+<script>
+(function(){
+  function isNearWhite(bg) {
+    var m = String(bg || "").match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+    return m && Number(m[1]) > 235 && Number(m[2]) > 235 && Number(m[3]) > 235;
+  }
+
+  function fixModuleCardLayoutAndDarkSurfaces() {
+    document.querySelectorAll(".mod-card").forEach(function(card) {
+      var og = card.querySelector(".ongoing-pill");
+      var dl = card.querySelector(".deadline-pill");
+      var bar = card.querySelector(":scope > .sp-badge-bar");
+      if (og || dl) {
+        if (!bar) {
+          bar = document.createElement("div");
+          bar.className = "sp-badge-bar";
+          card.insertBefore(bar, card.firstChild);
+        }
+        if (dl && dl.parentNode !== bar) bar.insertBefore(dl, bar.firstChild);
+        if (og && og.parentNode !== bar) bar.appendChild(og);
+      } else if (bar) {
+        bar.remove();
+      }
+
+      card.querySelectorAll("span, div").forEach(function(el) {
+        if (el.children.length > 0) return;
+        var txt = (el.textContent || "").trim();
+        if (!txt) return;
+        if (/^₹\s*\d+/i.test(txt)) {
+          el.classList.add("sp-price-keep");
+        } else if (/variant\(s\)\s*live/i.test(txt) && !el.closest(".ongoing-pill,.deadline-pill")) {
+          el.classList.add("sp-dark-chip-green");
+        } else if (/random pdf|set of \d+ pdf/i.test(txt)) {
+          el.classList.add("sp-dark-chip");
+        }
+      });
+    });
+
+    var firstMod = document.querySelector(".mod-card");
+    if (firstMod) {
+      var p = firstMod.parentElement;
+      var outerCard = null;
+      for (var hop = 0; hop < 4 && p && p !== document.body; hop++) {
+        if (isNearWhite(getComputedStyle(p).backgroundColor)) {
+          p.classList.add("sp-dark-surface");
+          outerCard = p;
+        }
+        p = p.parentElement;
+      }
+      if (outerCard && outerCard.previousElementSibling) {
+        outerCard.previousElementSibling.querySelectorAll("button, a, div").forEach(function(el) {
+          if (isNearWhite(getComputedStyle(el).backgroundColor)) el.classList.add("sp-dark-tab");
+        });
+      }
+    }
+    document.querySelectorAll("button, a, div").forEach(function(el) {
+      if (el.closest(".mod-card, #sp-tick-overlay, #sp-theme-toggle")) return;
+      var cls = String(el.className || "");
+      if (/(step-tab|step-pill|wizard-step|tab-pill|nav-step|stepper-item)/i.test(cls)) {
+        el.classList.add("sp-dark-tab");
+      }
+    });
+  }
+
+  setTimeout(fixModuleCardLayoutAndDarkSurfaces, 120);
+  setTimeout(fixModuleCardLayoutAndDarkSurfaces, 700);
+  if (typeof MutationObserver !== "undefined") {
+    var raf = null;
+    new MutationObserver(function() {
+      if (raf) return;
+      raf = requestAnimationFrame(function() {
+        raf = null;
+        fixModuleCardLayoutAndDarkSurfaces();
+      });
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+})();
+</script>
+<!-- SP_UI_POLISH_END -->
 </body>
 </html>
