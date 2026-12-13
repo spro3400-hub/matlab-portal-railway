@@ -1969,5 +1969,175 @@
     })();
   </script>
   <!-- ADMIN_MOD_EDIT_V4_END -->
+<!-- SP_ADMIN_UPGRADE_START -->
+<script>
+(function(){
+  var modEndpoints = ["/api/admin/modules", "/api/admin/modules/", "/api/config", "/api/public-config", "/api/portal"];
+
+  async function adminJson(url, opts) {
+    if (typeof api === "function") return api(url, opts);
+    const res = await fetch(url, Object.assign({ credentials: "include" }, opts || {}));
+    return res.json();
+  }
+
+  async function fetchModulesList() {
+    for (var i = 0; i < modEndpoints.length; i++) {
+      try {
+        var r = await adminJson(modEndpoints[i]);
+        var arr = Array.isArray(r) ? r : (r && (r.modules || r.data));
+        if (Array.isArray(arr) && arr.length) return arr;
+      } catch (_) {}
+    }
+    return [];
+  }
+
+  function ensureDeadlineCard() {
+    const modTab = document.getElementById("tab-modules");
+    if (!modTab || document.getElementById("deadlineBadgesCard")) return;
+    const card = document.createElement("div");
+    card.id = "deadlineBadgesCard";
+    card.className = "card";
+    card.style.marginTop = "16px";
+    card.style.borderLeft = "4px solid #ef4444";
+    card.innerHTML =
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px">' +
+        '<h2 style="margin:0;color:#dc2626">Deadline Alert Tag — Red (Per Module)</h2>' +
+        '<button type="button" id="copyDeadlineLinkBtn" class="btn" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;padding:6px 11px;font-size:12px">Copy ?lab=deadline Link</button>' +
+      '</div>' +
+      '<p style="margin:0 0 10px;font-size:12.5px;color:var(--muted,#64748b)">Highlight urgent modules in <strong>RED</strong> (e.g. <em>DEADLINE TODAY</em> or <em>DEADLINE NEARBY</em>). Independent from Ongoing.</p>' +
+      '<div class="table-wrap"><table><thead><tr><th>Module</th><th>Red Deadline</th><th>Deadline Text</th><th>Quick Presets</th><th>Save</th></tr></thead><tbody id="deadlineTableBody"><tr><td colspan="5">Loading modules...</td></tr></tbody></table></div>';
+    const ogCard = document.getElementById("ongoingBadgesCard");
+    if (ogCard && ogCard.parentNode) ogCard.parentNode.insertBefore(card, ogCard.nextSibling);
+    else modTab.appendChild(card);
+
+    const copyBtn = document.getElementById("copyDeadlineLinkBtn");
+    if (copyBtn) {
+      copyBtn.addEventListener("click", () => {
+        const link = window.location.origin + "/?lab=deadline";
+        navigator.clipboard?.writeText(link);
+        const old = copyBtn.textContent;
+        copyBtn.textContent = "Copied!";
+        setTimeout(() => { copyBtn.textContent = old; }, 1400);
+      });
+    }
+  }
+
+  async function syncDeadlineCard() {
+    ensureDeadlineCard();
+    const tbody = document.getElementById("deadlineTableBody");
+    if (!tbody) return;
+    try {
+      const [mods, bRes] = await Promise.all([
+        fetchModulesList(),
+        adminJson("/api/admin/module-badges").catch(() => ({ badges: {} })),
+      ]);
+      const badges = (bRes && bRes.badges) || {};
+      if (!mods.length) {
+        tbody.innerHTML = '<tr><td colspan="5">No modules found.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = "";
+      mods.forEach((m) => {
+        const b = badges[m.id] || {};
+        const tr = document.createElement("tr");
+        const safeTitle = String(m.title || m.name || m.slug || m.id).replace(/</g, "&lt;");
+        const safeLbl = String(b.deadlineLabel || "DEADLINE TODAY").replace(/"/g, "&quot;");
+        tr.innerHTML =
+          '<td><strong>' + safeTitle + '</strong></td>' +
+          '<td><label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;color:#dc2626;font-weight:600"><input type="checkbox" class="dl-chk" ' + (b.isDeadline ? 'checked' : '') + '> Active</label></td>' +
+          '<td><input type="text" class="dl-lbl" maxlength="28" value="' + safeLbl + '" style="min-width:155px"></td>' +
+          '<td style="white-space:nowrap">' +
+            '<button type="button" class="btn dl-pre" data-v="DEADLINE TODAY" style="padding:4px 7px;font-size:11px;margin-right:4px">Today</button>' +
+            '<button type="button" class="btn dl-pre" data-v="DEADLINE NEARBY" style="padding:4px 7px;font-size:11px">Nearby</button>' +
+          '</td>' +
+          '<td><button type="button" class="btn dl-save" style="background:#dc2626;color:#fff;padding:6px 12px">Save</button></td>';
+        const chk = tr.querySelector(".dl-chk");
+        const lbl = tr.querySelector(".dl-lbl");
+        tr.querySelectorAll(".dl-pre").forEach((pb) => {
+          pb.addEventListener("click", () => { lbl.value = pb.dataset.v; chk.checked = true; });
+        });
+        const saveBtn = tr.querySelector(".dl-save");
+        saveBtn.addEventListener("click", async () => {
+          const old = saveBtn.textContent;
+          saveBtn.disabled = true;
+          saveBtn.textContent = "Saving...";
+          try {
+            await adminJson("/api/admin/module-badges/" + encodeURIComponent(m.id) + "/deadline", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ isDeadline: chk.checked, deadlineLabel: lbl.value.trim() || "DEADLINE TODAY" }),
+            });
+            saveBtn.textContent = "Saved!";
+          } catch (e) {
+            alert("Failed to save deadline badge.");
+            saveBtn.textContent = old;
+          } finally {
+            setTimeout(() => { saveBtn.textContent = old; saveBtn.disabled = false; }, 1100);
+          }
+        });
+        tbody.appendChild(tr);
+      });
+    } catch (_) {}
+  }
+
+  function ensureBaseThemeCard() {
+    const setTab = document.getElementById("tab-settings");
+    if (!setTab || document.getElementById("baseThemeCard")) return;
+    const card = document.createElement("div");
+    card.id = "baseThemeCard";
+    card.className = "card";
+    card.style.marginBottom = "16px";
+    card.innerHTML =
+      '<h2 style="margin-top:0">Portal Base Theme (Default for Students)</h2>' +
+      '<p style="margin:0 0 12px;font-size:12.5px;color:var(--muted,#64748b)">Set whether students land in <strong>Light</strong> or <strong>Dark</strong> mode by default. Saving updates returning visitors once while keeping their toggle active.</p>' +
+      '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">' +
+        '<select id="sBaseThemeSelect" style="min-width:220px;padding:8px 10px;border-radius:8px">' +
+          '<option value="light">Light Theme (Clean White)</option>' +
+          '<option value="dark">Dark Theme (Obsidian Black)</option>' +
+        '</select>' +
+        '<button type="button" id="saveBaseThemeBtn" class="btn btn-dark">Save Base Theme</button>' +
+        '<span id="baseThemeStatus" style="font-size:12.5px;color:#10b981;font-weight:600"></span>' +
+      '</div>';
+    setTab.insertBefore(card, setTab.firstChild);
+
+    const sel = document.getElementById("sBaseThemeSelect");
+    const btn = document.getElementById("saveBaseThemeBtn");
+    const statusEl = document.getElementById("baseThemeStatus");
+
+    adminJson("/api/admin/settings").then((r) => {
+      const s = (r && r.settings) || {};
+      if (sel) sel.value = s.base_theme === "dark" ? "dark" : "light";
+    }).catch(() => {});
+
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      statusEl.textContent = "Saving...";
+      try {
+        const res = await adminJson("/api/admin/settings/theme", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ base_theme: sel.value }),
+        });
+        if (res && res.ok) statusEl.textContent = "Base theme set to " + res.base_theme.toUpperCase() + "!";
+        else statusEl.textContent = "Failed to save.";
+      } catch (_) {
+        statusEl.textContent = "Error saving theme.";
+      } finally {
+        btn.disabled = false;
+        setTimeout(() => { statusEl.textContent = ""; }, 2600);
+      }
+    });
+  }
+
+  setTimeout(() => { ensureBaseThemeCard(); syncDeadlineCard(); }, 950);
+  document.addEventListener("click", (e) => {
+    const tb = e.target && e.target.closest && e.target.closest(".tab-btn");
+    if (!tb) return;
+    if (tb.dataset.tab === "modules") setTimeout(syncDeadlineCard, 150);
+    if (tb.dataset.tab === "settings") setTimeout(ensureBaseThemeCard, 100);
+  });
+})();
+</script>
+<!-- SP_ADMIN_UPGRADE_END -->
 </body>
 </html>

@@ -431,6 +431,8 @@ app.get("/api/public/config", async (_req, res) => {
         totalVariants: m.templates.length,
         isOngoing: Boolean(badge.isOngoing),
         badgeLabel: String(badge.label || "ONGOING"),
+        isDeadline: Boolean(badge.isDeadline),
+        deadlineLabel: String(badge.deadlineLabel || "DEADLINE TODAY"),
         visibleFields,
         ready
       };
@@ -440,6 +442,8 @@ app.get("/api/public/config", async (_req, res) => {
       ok: true,
       settings: {
         portalTitle: settings.portal_title || "MATLAB Lab Portal",
+      baseTheme: settings.base_theme === "dark" ? "dark" : "light",
+      baseThemeVersion: String(settings.base_theme_version || "1"),
         portalSubtitle: settings.portal_subtitle || "",
         upiId: settings.upi_id || "",
         upiName: settings.upi_name || "SP",
@@ -1756,9 +1760,12 @@ app.put("/api/admin/modules/:id/badge", requireAdmin, async (req, res) => {
     const mod = await prisma.module.findUnique({ where: { id: req.params.id }, select: { id: true } });
     if (!mod) return res.status(404).json({ ok: false, error: "Module not found." });
     const all = await getModuleBadgesMap();
-    const isOngoing = Boolean(req.body?.isOngoing);
-    const label = String(req.body?.label || "ONGOING").trim().slice(0, 24) || "ONGOING";
-    all[mod.id] = { isOngoing, label };
+    const prevBadge = all[mod.id] || {};
+    const isOngoing = req.body?.isOngoing !== undefined ? Boolean(req.body.isOngoing) : Boolean(prevBadge.isOngoing);
+    const label = req.body?.label !== undefined ? (String(req.body.label || "ONGOING").trim().slice(0, 24) || "ONGOING") : String(prevBadge.label || "ONGOING");
+    const isDeadline = req.body?.isDeadline !== undefined ? Boolean(req.body.isDeadline) : Boolean(prevBadge.isDeadline);
+    const deadlineLabel = req.body?.deadlineLabel !== undefined ? (String(req.body.deadlineLabel || "DEADLINE TODAY").trim().slice(0, 28) || "DEADLINE TODAY") : String(prevBadge.deadlineLabel || "DEADLINE TODAY");
+    all[mod.id] = { isOngoing, label, isDeadline, deadlineLabel };
     await prisma.appSetting.upsert({
       where: { key: "module_badges" },
       update: { value: JSON.stringify(all) },
@@ -1915,6 +1922,67 @@ app.post("/api/orders/recover", async (req, res) => {
     res.status(500).json({ ok: false, error: "Recovery lookup failed. Please retry." });
   }
 });
+
+
+// SP_UPGRADE_ROUTES_START
+app.get("/api/admin/module-badges", requireAdmin, async (_req, res) => {
+  try {
+    const row = await prisma.appSetting.findUnique({ where: { key: "module_badges" } });
+    let badges = {};
+    try { badges = row?.value ? JSON.parse(row.value) : {}; } catch (_) { badges = {}; }
+    res.json({ ok: true, badges });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: "Failed to load module badges." });
+  }
+});
+
+app.post("/api/admin/module-badges/:id/deadline", requireAdmin, async (req, res) => {
+  try {
+    const modId = String(req.params.id || "").trim();
+    if (!modId) return res.status(400).json({ ok: false, error: "Missing module id." });
+    const row = await prisma.appSetting.findUnique({ where: { key: "module_badges" } });
+    let all = {};
+    try { all = row?.value ? JSON.parse(row.value) : {}; } catch (_) { all = {}; }
+    const prev = all[modId] || {};
+    const isDeadline = Boolean(req.body?.isDeadline);
+    const deadlineLabel = String(req.body?.deadlineLabel || "DEADLINE TODAY").trim().slice(0, 28) || "DEADLINE TODAY";
+    all[modId] = {
+      isOngoing: Boolean(prev.isOngoing),
+      label: String(prev.label || "ONGOING"),
+      isDeadline,
+      deadlineLabel,
+    };
+    await prisma.appSetting.upsert({
+      where: { key: "module_badges" },
+      update: { value: JSON.stringify(all) },
+      create: { key: "module_badges", value: JSON.stringify(all) },
+    });
+    res.json({ ok: true, badge: all[modId] });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: "Failed to save deadline badge." });
+  }
+});
+
+app.post("/api/admin/settings/theme", requireAdmin, async (req, res) => {
+  try {
+    const baseTheme = req.body?.base_theme === "dark" ? "dark" : "light";
+    const version = String(Date.now());
+    await prisma.appSetting.upsert({
+      where: { key: "base_theme" },
+      update: { value: baseTheme },
+      create: { key: "base_theme", value: baseTheme },
+    });
+    await prisma.appSetting.upsert({
+      where: { key: "base_theme_version" },
+      update: { value: version },
+      create: { key: "base_theme_version", value: version },
+    });
+    res.json({ ok: true, base_theme: baseTheme, base_theme_version: version });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: "Failed to save base theme." });
+  }
+});
+// SP_UPGRADE_ROUTES_END
 
 app.get("/api/admin/settings", requireAdmin, async (_req, res) => {
   try {

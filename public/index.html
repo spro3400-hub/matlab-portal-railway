@@ -423,7 +423,7 @@
 <script>
 (function(){
   var s = localStorage.getItem('portal_theme');
-  var t = s || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  var t = s || localStorage.getItem('portal_admin_base_theme') || 'light';
   document.documentElement.setAttribute('data-theme', t);
 })();
 </script>
@@ -2615,5 +2615,286 @@ html[data-theme="dark"] .sp-tick-card {
 })();
 </script>
 <!-- SP_FX_HOOK_END -->
+<!-- SP_PORTAL_UPGRADE_START -->
+<style id="sp-portal-upgrade-css">
+/* 1. Guarantee Live Aurora + Falling Math Formulas render above canvas and behind all cards */
+html {
+  background-color: #fafafa;
+}
+html[data-theme="dark"] {
+  background-color: #090b10 !important;
+}
+body {
+  background-color: transparent !important;
+  position: relative;
+  z-index: 0;
+}
+#sp-live-bg {
+  z-index: -2 !important;
+}
+
+/* 2. Keep SP Signature clearly visible in Dark/Black theme */
+html[data-theme="dark"] header img:not([src*="qr" i]):not([alt*="qr" i]):not(.qr-img),
+html[data-theme="dark"] nav img:not([src*="qr" i]):not([alt*="qr" i]):not(.qr-img),
+html[data-theme="dark"] footer img:not([src*="qr" i]):not([alt*="qr" i]):not(.qr-img),
+html[data-theme="dark"] .hero img:not([src*="qr" i]):not([alt*="qr" i]):not(.qr-img),
+html[data-theme="dark"] .brand img:not([src*="qr" i]):not([alt*="qr" i]):not(.qr-img),
+html[data-theme="dark"] img[src*="sign" i],
+html[data-theme="dark"] img[src*="sig" i],
+html[data-theme="dark"] img[src*="logo" i],
+html[data-theme="dark"] img[src*="sp" i]:not([src*="qr" i]),
+html[data-theme="dark"] img[alt*="sign" i],
+html[data-theme="dark"] img[alt*="sp" i]:not([alt*="qr" i]),
+html[data-theme="dark"] .sp-signature,
+html[data-theme="dark"] .signature-img,
+html[data-theme="dark"] #sp-signature {
+  filter: invert(1) brightness(1.22) contrast(1.1) !important;
+  mix-blend-mode: screen !important;
+}
+html[data-theme="dark"] svg:not(.sp-tick-svg) [stroke="#000"],
+html[data-theme="dark"] svg:not(.sp-tick-svg) [stroke="#000000"],
+html[data-theme="dark"] svg:not(.sp-tick-svg) [stroke="#111"],
+html[data-theme="dark"] svg:not(.sp-tick-svg) [stroke="#111111"],
+html[data-theme="dark"] svg:not(.sp-tick-svg) [stroke="#0f172a"],
+html[data-theme="dark"] svg:not(.sp-tick-svg) [stroke="#1e293b"],
+html[data-theme="dark"] svg:not(.sp-tick-svg) [stroke="black"] {
+  stroke: #f8fafc !important;
+}
+html[data-theme="dark"] svg:not(.sp-tick-svg) [fill="#000"],
+html[data-theme="dark"] svg:not(.sp-tick-svg) [fill="#000000"],
+html[data-theme="dark"] svg:not(.sp-tick-svg) [fill="#111"],
+html[data-theme="dark"] svg:not(.sp-tick-svg) [fill="#111111"],
+html[data-theme="dark"] svg:not(.sp-tick-svg) [fill="#0f172a"],
+html[data-theme="dark"] svg:not(.sp-tick-svg) [fill="#1e293b"],
+html[data-theme="dark"] svg:not(.sp-tick-svg) [fill="black"] {
+  fill: #f8fafc !important;
+}
+html[data-theme="dark"] svg.sp-sig-auto {
+  color: #f8fafc !important;
+}
+
+/* 3. Red Deadline Alert Badge & Card Accent */
+.deadline-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: linear-gradient(135deg, #ef4444, #b91c1c);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(239, 68, 68, 0.36);
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.deadline-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.85);
+  animation: spDeadlinePulse 1.35s ease-out infinite;
+}
+@keyframes spDeadlinePulse {
+  0%   { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.9); }
+  70%  { box-shadow: 0 0 0 7px rgba(255, 255, 255, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
+}
+.mod-card.is-deadline {
+  border-color: rgba(239, 68, 68, 0.75) !important;
+  box-shadow: 0 10px 28px rgba(239, 68, 68, 0.16) !important;
+}
+html[data-theme="dark"] .mod-card.is-deadline {
+  border-color: rgba(248, 113, 113, 0.85) !important;
+  box-shadow: 0 10px 30px rgba(239, 68, 68, 0.28) !important;
+}
+
+/* 4. Free-Falling & Rotating Math Formulas Background */
+#sp-math-rain {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+.sp-formula {
+  position: absolute;
+  top: -14vh;
+  font-family: "Cambria Math", "STIX Two Math", Georgia, serif;
+  font-style: italic;
+  font-weight: 600;
+  white-space: nowrap;
+  color: rgba(15, 23, 42, 0.13);
+  will-change: transform;
+  animation-name: spMathFall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+html[data-theme="dark"] .sp-formula {
+  color: rgba(248, 250, 252, 0.14);
+}
+@keyframes spMathFall {
+  0% {
+    transform: translate3d(0, -12vh, 0) rotate(var(--r0, -25deg));
+    opacity: 0;
+  }
+  7%  { opacity: 1; }
+  92% { opacity: 1; }
+  100% {
+    transform: translate3d(var(--dx, 24px), 120vh, 0) rotate(var(--r1, 335deg));
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #sp-math-rain { display: none !important; }
+  .deadline-dot { animation: none; }
+}
+</style>
+<div id="sp-math-rain" aria-hidden="true"></div>
+<script>
+(function(){
+  var host = document.getElementById("sp-math-rain");
+  if (host && !host.dataset.init) {
+    host.dataset.init = "1";
+    var formulas = [
+      "∂f/∂x", "∂²f/∂x∂y", "∇f = λ∇g", "rt − s² > 0",
+      "det(J)", "df = fₓdx + fᵧdy", "L = C − λg", "∫ eˣ dx",
+      "dy/dx + Py = Q", "∂(u,v)/∂(x,y)", "fₓₓ·fᵧᵧ − fₓᵧ²",
+      "dC/dt", "∑ aₙxⁿ", "A·v = λ·v", "x² + y²", "det(A − λI) = 0",
+      "dy/dx = −fₓ/fᵧ", "∇²u = 0"
+    ];
+    var count = window.innerWidth < 640 ? 12 : 18;
+    for (var i = 0; i < count; i++) {
+      var el = document.createElement("span");
+      el.className = "sp-formula";
+      el.textContent = formulas[i % formulas.length];
+      var leftPct = ((i + 0.3) / count) * 94 + ((i * 7) % 4);
+      var dur = 14 + (i * 3.1) % 13;
+      var delay = -((i * 2.4) % dur);
+      var size = 15 + (i * 5) % 13;
+      var r0 = ((i * 53) % 120) - 60;
+      var r1 = r0 + (i % 2 === 0 ? 360 : -360);
+      var dx = (i % 2 === 0 ? 1 : -1) * (14 + (i * 9) % 30);
+      el.style.left = leftPct.toFixed(1) + "vw";
+      el.style.fontSize = size + "px";
+      el.style.animationDuration = dur.toFixed(1) + "s";
+      el.style.animationDelay = delay.toFixed(1) + "s";
+      el.style.setProperty("--r0", r0 + "deg");
+      el.style.setProperty("--r1", r1 + "deg");
+      el.style.setProperty("--dx", dx + "px");
+      host.appendChild(el);
+    }
+  }
+
+  function fixSignatureVisibility() {
+    document.querySelectorAll("svg:not(.sp-tick-svg)").forEach(function(svg) {
+      if (!svg.closest("#sp-tick-overlay")) svg.classList.add("sp-sig-auto");
+    });
+  }
+  fixSignatureVisibility();
+
+  var baseThemeAppliedVer = null;
+  function applyAdminBaseTheme(settings) {
+    if (!settings || !settings.baseTheme) return;
+    var base = settings.baseTheme === "dark" ? "dark" : "light";
+    var ver = String(settings.baseThemeVersion || "1");
+    if (baseThemeAppliedVer === ver) return;
+    baseThemeAppliedVer = ver;
+    localStorage.setItem("portal_admin_base_theme", base);
+    var savedVer = localStorage.getItem("portal_theme_ver");
+    var userPick = localStorage.getItem("portal_theme");
+    if (savedVer !== ver || !userPick) {
+      localStorage.setItem("portal_theme_ver", ver);
+      localStorage.removeItem("portal_theme");
+      document.documentElement.setAttribute("data-theme", base);
+      var tbtn = document.getElementById("sp-theme-toggle");
+      if (tbtn) tbtn.textContent = base === "dark" ? "☀" : "☾";
+    }
+  }
+
+  var decorating = false;
+  var deadlineDeepLinkDone = false;
+  function decorateDeadlineBadges() {
+    if (decorating) return;
+    var cfg = (typeof portalConfig !== "undefined" && portalConfig) || window.__spPortalCfg;
+    if (!cfg) return;
+    decorating = true;
+    try {
+      if (cfg.settings) applyAdminBaseTheme(cfg.settings);
+      var mods = cfg.modules || [];
+      var cards = Array.from(document.querySelectorAll(".mod-card"));
+      if (!cards.length || !mods.length) return;
+
+      cards.forEach(function(card, idx) {
+        var mod = mods.find(function(m) {
+          return (card.dataset.id && String(card.dataset.id) === String(m.id)) ||
+                 (card.dataset.slug && String(card.dataset.slug) === String(m.slug));
+        }) || mods[idx];
+        if (!mod) return;
+
+        var existing = card.querySelector(".deadline-pill");
+        var wantLabel = String(mod.deadlineLabel || "DEADLINE TODAY");
+        if (mod.isDeadline) {
+          if (!card.classList.contains("is-deadline")) card.classList.add("is-deadline");
+          if (!existing) {
+            var pill = document.createElement("span");
+            pill.className = "deadline-pill";
+            pill.innerHTML = '<span class="deadline-dot"></span><span></span>';
+            pill.querySelector("span:last-child").textContent = wantLabel;
+            var og = card.querySelector(".ongoing-pill");
+            var anchor = (og && og.parentNode) || card.querySelector(".mod-head, .mod-title, h3, h4") || card;
+            if (og && og.parentNode) og.parentNode.insertBefore(pill, og.nextSibling);
+            else anchor.appendChild(pill);
+          } else {
+            var txt = existing.querySelector("span:last-child");
+            if (txt && txt.textContent !== wantLabel) txt.textContent = wantLabel;
+          }
+        } else {
+          if (card.classList.contains("is-deadline")) card.classList.remove("is-deadline");
+          if (existing) existing.remove();
+        }
+      });
+
+      if (!deadlineDeepLinkDone) {
+        var labParam = (new URLSearchParams(window.location.search).get("lab") || "").toLowerCase();
+        if (labParam === "deadline" || labParam === "urgent") {
+          var tIdx = mods.findIndex(function(m) { return m.isDeadline && m.ready; });
+          if (tIdx >= 0 && cards[tIdx]) {
+            deadlineDeepLinkDone = true;
+            cards[tIdx].click();
+            cards[tIdx].scrollIntoView({ behavior: "smooth", block: "center" });
+          }
+        }
+      }
+    } finally {
+      decorating = false;
+    }
+  }
+
+  var pollCount = 0;
+  var pollTimer = setInterval(function() {
+    pollCount++;
+    if (typeof portalConfig !== "undefined" && portalConfig) {
+      window.__spPortalCfg = portalConfig;
+      decorateDeadlineBadges();
+      fixSignatureVisibility();
+      if (pollCount > 25) clearInterval(pollTimer);
+    } else if (pollCount > 60) {
+      clearInterval(pollTimer);
+    }
+  }, 200);
+
+  if (typeof MutationObserver !== "undefined") {
+    new MutationObserver(function() {
+      decorateDeadlineBadges();
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+})();
+</script>
+<!-- SP_PORTAL_UPGRADE_END -->
 </body>
 </html>
