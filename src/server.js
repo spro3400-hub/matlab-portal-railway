@@ -54,6 +54,20 @@ app.get(["/Project", "/project"], (_req, res) => {
   res.sendFile(path.join(PUBLIC_DIR, "project.html"));
 });
 
+app.get("/api/rcsb/:pdbId", async (req, res) => {
+  const id = String(req.params.pdbId || "").trim().toUpperCase();
+  if (!/^[A-Z0-9]{4}$/.test(id)) return res.status(400).send("Invalid 4-character PDB ID.");
+  try {
+    const r = await fetch(`https://files.rcsb.org/download/${id}.pdb`);
+    if (!r.ok) return res.status(r.status).send(`RCSB returned HTTP ${r.status}`);
+    const pdb = await r.text();
+    res.setHeader("Content-Type", "text/plain; charset=utf-8");
+    res.send(pdb);
+  } catch (err) {
+    res.status(502).send(`RCSB upstream error: ${err.message}`);
+  }
+});
+
 const pdfUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 20 * 1024 * 1024, files: 12 },
