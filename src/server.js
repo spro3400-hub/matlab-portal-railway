@@ -50,6 +50,10 @@ app.use(express.json({ limit: "6mb" }));
 app.use(cookieParser());
 app.use(express.static(PUBLIC_DIR));
 
+app.get(["/Project", "/project"], (_req, res) => {
+  res.sendFile(path.join(PUBLIC_DIR, "project.html"));
+});
+
 const pdfUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 20 * 1024 * 1024, files: 12 },
