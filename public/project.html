@@ -461,6 +461,77 @@
       .team-grid { grid-template-columns: 1fr; }
       .nav-tabs { width: 100%; overflow-x: auto; justify-content: flex-start; }
     }
+  
+    /* === V4 3D VISUALISER CLARITY & CALLOUT OVERLAYS === */
+    .stage-legend {
+      position: absolute; bottom: 72px; left: 18px; z-index: 15;
+      background: rgba(5, 6, 9, 0.84); backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border); border-radius: 13px;
+      padding: 10px 13px; max-width: 240px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+      pointer-events: auto;
+    }
+    .stage-legend.minimized .legend-body { display: none; }
+    .legend-hdr {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      font-size: 10px; font-weight: 800; letter-spacing: 0.12em;
+      text-transform: uppercase; color: var(--bronze); cursor: pointer; user-select: none;
+    }
+    .legend-body { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .legend-group-lbl {
+      font-size: 9px; font-weight: 700; letter-spacing: 0.1em;
+      text-transform: uppercase; color: var(--muted); margin-top: 2px;
+    }
+    .legend-row {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 11px; color: var(--cream); line-height: 1.25;
+    }
+    .leg-line {
+      width: 20px; height: 0; border-top: 2.5px dashed var(--bronze); flex-shrink: 0;
+    }
+    .leg-dot {
+      width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+      border: 1px solid rgba(255,255,255,0.28);
+    }
+    .focus-card {
+      position: absolute; top: 90px; left: 18px; z-index: 16;
+      width: 300px; max-width: calc(100% - 36px);
+      background: rgba(60, 0, 0, 0.92); backdrop-filter: blur(14px);
+      border: 1.5px solid var(--almond); border-radius: 14px;
+      padding: 12px 14px; display: none;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.7);
+      pointer-events: auto;
+    }
+    .focus-card.show { display: block; animation: fadeUp 0.2s ease; }
+    .focus-top {
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px;
+    }
+    .focus-badge {
+      font-family: "JetBrains Mono", monospace; font-size: 10px; font-weight: 800;
+      letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 8px;
+      border-radius: 999px; background: rgba(5, 6, 9, 0.65); border: 1px solid var(--bronze);
+    }
+    .focus-close {
+      background: none; border: none; color: var(--almond); cursor: pointer;
+      font-size: 13px; font-weight: 800; padding: 2px 5px;
+    }
+    .focus-pair {
+      font-family: "JetBrains Mono", monospace; font-size: 13px; font-weight: 700;
+      color: var(--cream); margin-bottom: 4px;
+    }
+    .focus-explain {
+      font-size: 11.8px; line-height: 1.48; color: var(--almond);
+    }
+    .hover-tooltip {
+      max-width: 260px; white-space: normal; line-height: 1.4;
+      padding: 7px 11px; border-radius: 10px;
+    }
+    @media (max-width: 820px) {
+      .stage-legend { bottom: 68px; left: 10px; padding: 7px 10px; max-width: 195px; }
+      .focus-card { top: 82px; left: 10px; width: 250px; }
+    }
+
   </style>
 </head>
 <body>
@@ -628,9 +699,37 @@
           <div class="stage-hud-top">
             <div class="stage-badge-card">
               <div class="stage-title" id="stageTitle">Select a Combination</div>
-              <div class="stage-meta" id="stageMeta">Drag to rotate · Scroll to zoom · Double-click to recenter</div>
+              <div class="stage-meta" id="stageMeta">Drag to rotate · Scroll to zoom · Click any callout pill to isolate</div>
             </div>
             <button class="btn btn-sm" id="toggleDrawerBtn" style="pointer-events:auto;background:rgba(5,6,9,0.82);" type="button">Hide Panel ⇥</button>
+          </div>
+
+          <!-- Interactive Focused Interaction Explainer Card -->
+          <div class="focus-card" id="focusCard">
+            <div class="focus-top">
+              <span class="focus-badge" id="focusBadge">H-BOND</span>
+              <button class="focus-close" id="focusCloseBtn" type="button" title="Show all contacts">✕ Clear</button>
+            </div>
+            <div class="focus-pair" id="focusPair">SER A:120 (OG) ↔ O1 · 2.71 Å</div>
+            <div class="focus-explain" id="focusExplain">Polar donor-acceptor lock anchoring ligand orientation inside the active pocket.</div>
+          </div>
+
+          <!-- Always-Clear On-Canvas Visual Key -->
+          <div class="stage-legend" id="stageLegend">
+            <div class="legend-hdr" id="legendToggle">
+              <span>Visual Key</span>
+              <span id="legendChevron">▾</span>
+            </div>
+            <div class="legend-body">
+              <div class="legend-group-lbl">Atoms &amp; Structure</div>
+              <div class="legend-row"><span class="leg-dot" style="background:#F5D0C5"></span><span><strong>Ligand</strong> (C: Almond · O: Red · N: Blue)</span></div>
+              <div class="legend-row"><span class="leg-dot" style="background:#774936"></span><span><strong>Receptor</strong> (Clay Ribbon &amp; Pocket Sticks)</span></div>
+              <div class="legend-group-lbl">Non-Covalent Bonds</div>
+              <div class="legend-row"><span class="leg-line" style="border-top-color:#8FC4A3"></span><span>H-Bond <span style="color:var(--muted)">(≤3.5 Å)</span></span></div>
+              <div class="legend-row"><span class="leg-line" style="border-top-color:#E5837B;border-top-style:dotted"></span><span>Salt Bridge <span style="color:var(--muted)">(≤4.0 Å)</span></span></div>
+              <div class="legend-row"><span class="leg-line" style="border-top-color:#C99AD4"></span><span>π–π Stack <span style="color:var(--muted)">(≤5.0 Å)</span></span></div>
+              <div class="legend-row"><span class="leg-line" style="border-top-color:#D69F7E"></span><span>Hydrophobic <span style="color:var(--muted)">(≤4.2 Å)</span></span></div>
+            </div>
           </div>
 
           <div class="stage-dock">
@@ -640,7 +739,7 @@
             <div class="dock-sep"></div>
             <button class="btn btn-sm btn-chip-active" id="ribbonBtn" type="button">Ribbon</button>
             <button class="btn btn-sm btn-chip-active" id="pocketHaloBtn" type="button">Pocket</button>
-            <button class="btn btn-sm" id="labels3dBtn" type="button">Labels</button>
+            <button class="btn btn-sm btn-chip-active" id="labels3dBtn" type="button">Labels: Smart</button>
             <button class="btn btn-sm" id="overlayBtn" type="button">⇄ Overlay</button>
             <div class="dock-sep"></div>
             <button class="btn btn-sm" id="spinBtn" type="button">⟳ Spin</button>
@@ -806,15 +905,16 @@
       viewStyle: "ballstick",
       showRibbon: true,
       showPocketHalo: true,
-      showLabels: false,
+      labelMode: "smart", // "smart" | "detailed" | "off"
       overlayActive: false,
       spinning: false,
       focusedBondId: null,
       visibleForces: new Set(["H-Bond", "Salt Bridge", "π-π Stack", "Hydrophobic"]),
       sortBy: "affinity",
       // 3D Camera State (Native Canvas 3D Engine)
-      cam: { rotX: 0.35, rotY: 0.55, zoom: 28, panX: 0, panY: 0, dragging: false, lastX: 0, lastY: 0 },
-      projectedAtoms: []
+      cam: { rotX: 0.35, rotY: 0.55, zoom: 28, panX: 0, panY: 0, dragging: false, moved: false, lastX: 0, lastY: 0 },
+      projectedAtoms: [],
+      hitLabels: []
     };
 
     // =========================================================================
@@ -1397,6 +1497,131 @@
       return { sx: W / 2 + cam.panX + x1 * scale, sy: H / 2 + cam.panY - y2 * scale, z: z2, scale };
     }
 
+    const FORCE_EXPLAIN = {
+      "H-Bond": "Directional hydrogen bond anchoring ligand orientation and binding specificity inside the active pocket.",
+      "Salt Bridge": "Strong electrostatic attraction between oppositely charged ionic groups stabilizing the drug-receptor complex.",
+      "π-π Stack": "Aromatic ring-to-ring electronic stacking between planar protein side chains and ligand rings.",
+      "Hydrophobic": "Nonpolar carbon-carbon contact driving water displacement and favorable binding entropy.",
+      "vdW": "Close steric shape-complementarity contact stabilizing the pocket fit."
+    };
+
+    function updateFocusCard() {
+      const card = document.getElementById("focusCard");
+      if (!state.focusedBondId || !state.combos.length) {
+        card.classList.remove("show");
+        return;
+      }
+      const combo = state.combos[state.activeComboIdx];
+      const pose = combo.poses[state.activePoseIdx];
+      const it = pose.analysis.interactions.find(x => x.id === state.focusedBondId);
+      if (!it) {
+        card.classList.remove("show");
+        return;
+      }
+      const col = FORCE_META[it.type].color;
+      const badge = document.getElementById("focusBadge");
+      badge.textContent = `${it.type} · ${it.dist.toFixed(2)} Å`;
+      badge.style.color = col;
+      badge.style.borderColor = col;
+      document.getElementById("focusPair").textContent = `${it.resKey} (${it.protAtom})  ↔  Ligand ${it.ligAtom}`;
+      document.getElementById("focusExplain").textContent = `${it.extra}. ${FORCE_EXPLAIN[it.type] || ""}`;
+      card.classList.add("show");
+    }
+
+    function solveLabelCollisions(labels, W, H) {
+      // Keep labels away from top HUD (y < 92), bottom dock (y > H - 78), and left legend (x < 268 & y > H - 270)
+      const minY = 92, maxY = H - 82, minX = 16, maxX = W - 16;
+      const pad = 7;
+
+      for (let iter = 0; iter < 18; iter++) {
+        // Pairwise repulsion between overlapping label boxes
+        for (let i = 0; i < labels.length; i++) {
+          for (let j = i + 1; j < labels.length; j++) {
+            const a = labels[i], b = labels[j];
+            const dx = b.lx - a.lx;
+            const dy = b.ly - a.ly;
+            const ox = (a.w + b.w) / 2 + pad - Math.abs(dx);
+            const oy = (a.h + b.h) / 2 + pad - Math.abs(dy);
+            if (ox > 0 && oy > 0) {
+              if (oy <= ox) {
+                const push = (oy / 2 + 0.8) * (dy >= 0 ? 1 : -1);
+                a.ly -= push; b.ly += push;
+              } else {
+                const push = (ox / 2 + 0.8) * (dx >= 0 ? 1 : -1);
+                a.lx -= push; b.lx += push;
+              }
+            }
+          }
+        }
+        // Soft pull toward preferred radial anchor + viewport clamping + keep clear of center ligand core
+        for (const lb of labels) {
+          lb.lx += (lb.prefX - lb.lx) * 0.08;
+          lb.ly += (lb.prefY - lb.ly) * 0.08;
+          // Clamp inside safe canvas area
+          lb.lx = Math.max(minX + lb.w / 2, Math.min(maxX - lb.w / 2, lb.lx));
+          lb.ly = Math.max(minY + lb.h / 2, Math.min(maxY - lb.h / 2, lb.ly));
+          // Avoid bottom-left visual key box if legend is expanded
+          const legEl = document.getElementById("stageLegend");
+          if (legEl && !legEl.classList.contains("minimized") && W > 560) {
+            const legRight = 272, legTop = H - 278;
+            if (lb.lx - lb.w / 2 < legRight && lb.ly + lb.h / 2 > legTop) {
+              if (legRight - (lb.lx - lb.w / 2) < (lb.ly + lb.h / 2) - legTop) {
+                lb.lx = legRight + lb.w / 2 + 6;
+              } else {
+                lb.ly = legTop - lb.h / 2 - 6;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    function drawOrientationGizmoAndScale(ctx, cam, W, H, pxPerAngstrom) {
+      // Bottom-right subtle 3D XYZ Triad + Live Ångström Scale Bar
+      const gx = W - 48, gy = H - 104, len = 24;
+      const axes = [
+        { v: { x: 1, y: 0, z: 0 }, lbl: "X", col: "#E5837B" },
+        { v: { x: 0, y: 1, z: 0 }, lbl: "Y", col: "#8FC4A3" },
+        { v: { x: 0, y: 0, z: 1 }, lbl: "Z", col: "#8FB8E8" }
+      ];
+      const cy = Math.cos(cam.rotY), sy = Math.sin(cam.rotY);
+      const cx = Math.cos(cam.rotX), sx = Math.sin(cam.rotX);
+
+      ctx.save();
+      ctx.fillStyle = "rgba(5, 6, 9, 0.72)";
+      ctx.strokeStyle = "rgba(214, 159, 126, 0.25)";
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(gx, gy, 32, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      const proj = axes.map(ax => {
+        const x1 = ax.v.x * cy + ax.v.z * sy, z1 = -ax.v.x * sy + ax.v.z * cy;
+        const y2 = ax.v.y * cx - z1 * sx, z2 = ax.v.y * sx + z1 * cx;
+        return { ...ax, ex: gx + x1 * len, ey: gy - y2 * len, z: z2 };
+      }).sort((a, b) => a.z - b.z);
+
+      for (const a of proj) {
+        ctx.strokeStyle = a.col; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(a.ex, a.ey); ctx.stroke();
+        ctx.font = "700 9px 'JetBrains Mono', monospace";
+        ctx.fillStyle = a.col; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(a.lbl, gx + (a.ex - gx) * 1.28, gy + (a.ey - gy) * 1.28);
+      }
+
+      // Dynamic Scale Bar (2 Å or 5 Å depending on zoom)
+      const angLen = pxPerAngstrom > 24 ? 2 : 5;
+      const barPx = Math.max(24, Math.min(110, angLen * pxPerAngstrom));
+      const sx2 = W - 20, sx1 = sx2 - barPx, syBar = H - 54;
+      ctx.strokeStyle = "rgba(245, 208, 197, 0.78)"; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(sx1, syBar - 4); ctx.lineTo(sx1, syBar);
+      ctx.lineTo(sx2, syBar); ctx.lineTo(sx2, syBar - 4);
+      ctx.stroke();
+      ctx.font = "600 10px 'JetBrains Mono', monospace";
+      ctx.fillStyle = "#D69F7E"; ctx.textAlign = "center";
+      ctx.fillText(`${angLen} Å`, (sx1 + sx2) / 2, syBar - 9);
+      ctx.restore();
+    }
+
     function drawMolCanvas() {
       const canvas = document.getElementById("molCanvas");
       if (!canvas || state.view !== "visualiser" || !state.combos.length) return;
@@ -1411,7 +1636,7 @@
       ctx.save();
       ctx.scale(dpr, dpr);
 
-      // Clear with deep warm vignette
+      // Clear with warm mahogany radial studio backdrop
       const bgGrad = ctx.createRadialGradient(W * 0.5, H * 0.46, 20, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
       bgGrad.addColorStop(0, "#1A0B0C");
       bgGrad.addColorStop(1, "#050609");
@@ -1424,34 +1649,38 @@
       const an = pose.analysis;
       const ligAtoms = pose.atoms;
 
-      // Center camera on active ligand centroid
       const n = ligAtoms.length || 1;
       const center = {
         x: ligAtoms.reduce((s, a) => s + a.x, 0) / n,
         y: ligAtoms.reduce((s, a) => s + a.y, 0) / n,
         z: ligAtoms.reduce((s, a) => s + a.z, 0) / n
       };
+      const centerProj = project3D(center, center, state.cam, W, H);
 
       const drawQueue = [];
       state.projectedAtoms = [];
+      state.hitLabels = [];
 
-      // 1. Translucent Rich Mahogany Pocket Halo
+      const visInts = an.interactions.filter(i => state.visibleForces.has(i.type));
+      const focusedIt = state.focusedBondId ? visInts.find(x => x.id === state.focusedBondId) : null;
+      const hasFocus = Boolean(focusedIt);
+
+      // 1. Subtle Rich Mahogany Pocket Halo
       if (state.showPocketHalo) {
-        const pc = project3D(center, center, state.cam, W, H);
-        const haloR = Math.max(60, 6.2 * pc.scale);
-        const hg = ctx.createRadialGradient(pc.sx, pc.sy, haloR * 0.15, pc.sx, pc.sy, haloR);
+        const haloR = Math.max(62, 6.2 * centerProj.scale);
+        const hg = ctx.createRadialGradient(centerProj.sx, centerProj.sy, haloR * 0.12, centerProj.sx, centerProj.sy, haloR);
         hg.addColorStop(0, "rgba(60, 0, 0, 0.34)");
-        hg.addColorStop(0.75, "rgba(119, 73, 54, 0.14)");
+        hg.addColorStop(0.75, "rgba(119, 73, 54, 0.12)");
         hg.addColorStop(1, "rgba(5, 6, 9, 0)");
         ctx.fillStyle = hg;
-        ctx.beginPath(); ctx.arc(pc.sx, pc.sy, haloR, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = "rgba(214, 159, 126, 0.18)";
-        ctx.setLineDash([5, 6]); ctx.lineWidth = 1.2;
-        ctx.beginPath(); ctx.arc(pc.sx, pc.sy, haloR * 0.92, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(centerProj.sx, centerProj.sy, haloR, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "rgba(214, 159, 126, 0.16)";
+        ctx.setLineDash([5, 6]); ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.arc(centerProj.sx, centerProj.sy, haloR * 0.92, 0, Math.PI * 2); ctx.stroke();
         ctx.setLineDash([]);
       }
 
-      // 2. Smooth Clay-Soil Protein C-Alpha Ribbon (within 18 Å of pocket)
+      // 2. Smooth Clay-Soil Protein Ribbon
       if (state.showRibbon && rec && rec.caAtoms.length > 1) {
         const nearCA = rec.caAtoms.filter(a => distSq(a, center) <= 18 * 18);
         for (let i = 0; i < nearCA.length - 1; i++) {
@@ -1465,7 +1694,6 @@
       }
 
       // 3. Interacting Pocket Residue Sticks & Atoms
-      const visInts = an.interactions.filter(i => state.visibleForces.has(i.type));
       const activeResKeys = new Set(visInts.map(i => i.resKey));
       const resGroups = new Map();
       for (const a of an.pocketAtoms) {
@@ -1473,16 +1701,17 @@
         if (!resGroups.has(a.resKey)) resGroups.set(a.resKey, []);
         resGroups.get(a.resKey).push(a);
       }
-      for (const [, rats] of resGroups.entries()) {
+      for (const [rk, rats] of resGroups.entries()) {
+        const dimmed = hasFocus && focusedIt.resKey !== rk;
         for (const [a, b] of inferCovalentBonds(rats)) {
           const p1 = project3D(a, center, state.cam, W, H);
           const p2 = project3D(b, center, state.cam, W, H);
-          drawQueue.push({ kind: "protBond", z: (p1.z + p2.z) / 2, p1, p2 });
+          drawQueue.push({ kind: "protBond", z: (p1.z + p2.z) / 2, p1, p2, dimmed });
         }
         for (const a of rats) {
           const p = project3D(a, center, state.cam, W, H);
-          drawQueue.push({ kind: "protAtom", z: p.z, p, atom: a });
-          state.projectedAtoms.push({ sx: p.sx, sy: p.sy, r: Math.max(7, p.scale * 0.35), label: `${a.resKey} · ${a.name} (${a.element})` });
+          drawQueue.push({ kind: "protAtom", z: p.z, p, atom: a, dimmed });
+          state.projectedAtoms.push({ sx: p.sx, sy: p.sy, r: Math.max(8, p.scale * 0.36), label: `Receptor ${a.resKey}\nAtom: ${a.name} (${a.element})` });
         }
       }
 
@@ -1497,7 +1726,7 @@
         }
       }
 
-      // 5. Active Ligand Bonds & Lit 3D Spheres
+      // 5. Active Ligand Bonds & Lit Spheres
       const ligBonds = inferCovalentBonds(ligAtoms);
       for (const [a, b] of ligBonds) {
         const p1 = project3D(a, center, state.cam, W, H);
@@ -1508,35 +1737,40 @@
         if (state.viewStyle === "wire" && a.element === "H") continue;
         const p = project3D(a, center, state.cam, W, H);
         drawQueue.push({ kind: "ligAtom", z: p.z, p, atom: a });
-        state.projectedAtoms.push({ sx: p.sx, sy: p.sy, r: Math.max(9, p.scale * 0.45), label: `Ligand ${a.name} (${a.adType}, q=${a.charge >= 0 ? "+" : ""}${a.charge.toFixed(2)})` });
+        state.projectedAtoms.push({
+          sx: p.sx, sy: p.sy, r: Math.max(9, p.scale * 0.46),
+          label: `Ligand ${a.name} (${a.element})\nAD4 Type: ${a.adType}  ·  Charge: ${a.charge >= 0 ? "+" : ""}${a.charge.toFixed(2)}`
+        });
       }
 
-      // 6. Glowing Non-Covalent 5-Force Dashed Beams
+      // 6. Non-Covalent 5-Force Dashed Beams
       for (const it of visInts) {
         const p1 = project3D(it.p1, center, state.cam, W, H);
         const p2 = project3D(it.p2, center, state.cam, W, H);
-        drawQueue.push({ kind: "forceBeam", z: (p1.z + p2.z) / 2 + 0.5, p1, p2, it });
+        drawQueue.push({ kind: "forceBeam", z: (p1.z + p2.z) / 2 + 0.5, p1, p2, it, dimmed: hasFocus && focusedIt.id !== it.id });
       }
 
-      // Painter's Algorithm Depth Sort (Back to Front)
       drawQueue.sort((a, b) => a.z - b.z);
 
       for (const obj of drawQueue) {
         if (obj.kind === "ribbon") {
-          const alpha = Math.max(0.18, Math.min(0.68, 0.42 + obj.z * 0.02));
-          ctx.strokeStyle = `rgba(119, 73, 54, ${alpha.toFixed(2)})`;
-          ctx.lineWidth = Math.max(2.5, obj.p1.scale * 0.34);
+          const baseA = hasFocus ? 0.14 : Math.max(0.18, Math.min(0.62, 0.38 + obj.z * 0.02));
+          ctx.strokeStyle = `rgba(119, 73, 54, ${baseA.toFixed(2)})`;
+          ctx.lineWidth = Math.max(2.4, obj.p1.scale * 0.32);
           ctx.lineCap = "round";
           ctx.beginPath(); ctx.moveTo(obj.p1.sx, obj.p1.sy); ctx.lineTo(obj.p2.sx, obj.p2.sy); ctx.stroke();
         } else if (obj.kind === "protBond") {
-          ctx.strokeStyle = "rgba(182, 157, 149, 0.58)";
-          ctx.lineWidth = Math.max(1.8, obj.p1.scale * 0.12);
+          ctx.strokeStyle = obj.dimmed ? "rgba(182, 157, 149, 0.14)" : "rgba(182, 157, 149, 0.65)";
+          ctx.lineWidth = Math.max(1.8, obj.p1.scale * 0.13);
           ctx.lineCap = "round";
           ctx.beginPath(); ctx.moveTo(obj.p1.sx, obj.p1.sy); ctx.lineTo(obj.p2.sx, obj.p2.sy); ctx.stroke();
         } else if (obj.kind === "protAtom") {
-          const r = Math.max(2.6, obj.p.scale * 0.18);
+          const r = Math.max(2.6, obj.p.scale * 0.19);
+          ctx.save();
+          if (obj.dimmed) ctx.globalAlpha = 0.2;
           ctx.fillStyle = obj.atom.element === "C" ? "#9C7E73" : (ELEM_COLORS[obj.atom.element] || "#D69F7E");
           ctx.beginPath(); ctx.arc(obj.p.sx, obj.p.sy, r, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
         } else if (obj.kind === "ghostBond") {
           ctx.strokeStyle = "rgba(143, 184, 232, 0.55)";
           ctx.lineWidth = Math.max(2, obj.p1.scale * 0.14);
@@ -1546,55 +1780,161 @@
         } else if (obj.kind === "ligBond") {
           if (state.viewStyle === "sphere") continue;
           ctx.strokeStyle = state.viewStyle === "wire" ? "#F5D0C5" : "#D69F7E";
-          ctx.lineWidth = state.viewStyle === "wire" ? 2.2 : Math.max(2.8, obj.p1.scale * 0.18);
+          ctx.lineWidth = state.viewStyle === "wire" ? 2.3 : Math.max(2.8, obj.p1.scale * 0.18);
           ctx.lineCap = "round";
           ctx.beginPath(); ctx.moveTo(obj.p1.sx, obj.p1.sy); ctx.lineTo(obj.p2.sx, obj.p2.sy); ctx.stroke();
         } else if (obj.kind === "ligAtom") {
           if (state.viewStyle === "wire") continue;
-          const baseR = state.viewStyle === "sphere" ? (VDW_R[obj.atom.element] || 1.7) * 0.52 : (obj.atom.element === "H" ? 0.24 : 0.36);
-          const r = Math.max(3.5, obj.p.scale * baseR);
+          const baseR = state.viewStyle === "sphere" ? (VDW_R[obj.atom.element] || 1.7) * 0.52 : (obj.atom.element === "H" ? 0.23 : 0.37);
+          const r = Math.max(3.6, obj.p.scale * baseR);
           const col = ELEM_COLORS[obj.atom.element] || "#F5D0C5";
           const g = ctx.createRadialGradient(obj.p.sx - r * 0.32, obj.p.sy - r * 0.32, r * 0.12, obj.p.sx, obj.p.sy, r);
           g.addColorStop(0, "#FFFFFF");
-          g.addColorStop(0.38, col);
+          g.addColorStop(0.4, col);
           g.addColorStop(1, "#2B1410");
           ctx.fillStyle = g;
           ctx.beginPath(); ctx.arc(obj.p.sx, obj.p.sy, r, 0, Math.PI * 2); ctx.fill();
+
+          // Render crisp heteroatom element symbols (O, N, S, Cl, F) right inside spheres!
+          const showElem = (obj.atom.element !== "C" && obj.atom.element !== "H" && r >= 7.5) || (state.labelMode === "detailed" && obj.atom.element !== "H" && r >= 7);
+          if (showElem) {
+            ctx.font = `800 ${Math.max(8, Math.min(12, Math.round(r * 0.95)))}px 'Plus Jakarta Sans', sans-serif`;
+            ctx.fillStyle = "#050609";
+            ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            ctx.fillText(state.labelMode === "detailed" ? obj.atom.name : obj.atom.element, obj.p.sx, obj.p.sy + 0.5);
+          }
         } else if (obj.kind === "forceBeam") {
           const isFoc = state.focusedBondId === obj.it.id;
           const col = isFoc ? "#F5D0C5" : FORCE_META[obj.it.type].color;
+          ctx.save();
+          if (obj.dimmed) ctx.globalAlpha = 0.16;
+          if (isFoc) {
+            ctx.shadowColor = col; ctx.shadowBlur = 12;
+          }
           ctx.strokeStyle = col;
-          ctx.lineWidth = isFoc ? 3.4 : (obj.it.type === "vdW" ? 1.2 : 2.2);
-          ctx.setLineDash(isFoc ? [] : [6, 5]);
+          ctx.lineWidth = isFoc ? 3.5 : (obj.it.type === "vdW" ? 1.2 : 2.3);
+          const dash = isFoc ? [] : (obj.it.type === "Salt Bridge" ? [3, 4] : [6, 5]);
+          ctx.setLineDash(dash);
           ctx.beginPath(); ctx.moveTo(obj.p1.sx, obj.p1.sy); ctx.lineTo(obj.p2.sx, obj.p2.sy); ctx.stroke();
           ctx.setLineDash([]);
 
-          if (state.showLabels || isFoc) {
-            const mx = (obj.p1.sx + obj.p2.sx) / 2, my = (obj.p1.sy + obj.p2.sy) / 2;
-            const txt = `${obj.it.resKey} · ${obj.it.dist} Å`;
-            ctx.font = "700 10.5px 'JetBrains Mono', monospace";
-            const tw = ctx.measureText(txt).width + 12;
-            ctx.fillStyle = isFoc ? "#F5D0C5" : "rgba(5, 6, 9, 0.88)";
-            ctx.strokeStyle = col; ctx.lineWidth = 1;
-            ctx.beginPath(); ctx.roundRect(mx - tw / 2, my - 10, tw, 20, 6); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = isFoc ? "#050609" : col;
-            ctx.textAlign = "center"; ctx.textBaseline = "middle";
-            ctx.fillText(txt, mx, my);
+          // Endpoint anchor rings on active/focused beam
+          if (isFoc || !obj.dimmed) {
+            ctx.fillStyle = col;
+            ctx.beginPath(); ctx.arc(obj.p1.sx, obj.p1.sy, isFoc ? 4.5 : 2.8, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(obj.p2.sx, obj.p2.sy, isFoc ? 4.5 : 2.8, 0, Math.PI * 2); ctx.fill();
           }
+          ctx.restore();
         }
       }
 
-      // Draw subtle residue badges for interacting pocket residues
-      for (const [rk, rats] of resGroups.entries()) {
-        const ca = rats.find(a => a.name === "CA") || rats[0];
-        const p = project3D(ca, center, state.cam, W, H);
-        ctx.font = "700 10px 'Plus Jakarta Sans', sans-serif";
-        ctx.fillStyle = "rgba(245, 208, 197, 0.78)";
-        ctx.textAlign = "center";
-        ctx.fillText(rk, p.sx, p.sy - 10);
+      // =====================================================================
+      // 7. SMART NON-OVERLAPPING RADIAL CALLOUT LABELS WITH LEADER LINES
+      // =====================================================================
+      if (state.labelMode !== "off" || hasFocus) {
+        // Deduplicate per residue (pick highest-priority strongest interaction for each residue pill)
+        const perRes = new Map();
+        for (const it of visInts) {
+          if (!perRes.has(it.resKey)) perRes.set(it.resKey, it);
+        }
+        let calloutSource = [...perRes.values()];
+        if (hasFocus) {
+          calloutSource = [focusedIt];
+        } else if (state.labelMode === "smart") {
+          // Prioritize key polar/aromatic bonds, cap cleanly at 7 pills so stage stays airy
+          const priority = calloutSource.filter(x => x.type !== "vdW");
+          calloutSource = priority.slice(0, 7);
+        }
+
+        const labelItems = calloutSource.map(it => {
+          const anchor = project3D(it.p1, center, state.cam, W, H);
+          const vx = anchor.sx - centerProj.sx;
+          const vy = anchor.sy - centerProj.sy;
+          const vlen = Math.hypot(vx, vy) || 1;
+          const pushDist = Math.max(58, Math.min(115, centerProj.scale * 3.0));
+          const prefX = anchor.sx + (vx / vlen) * pushDist;
+          const prefY = anchor.sy + (vy / vlen) * pushDist;
+
+          const topLine = it.resKey;
+          const subLine = state.labelMode === "detailed"
+            ? `${it.type} · ${it.dist.toFixed(2)} Å (${it.protAtom}–${it.ligAtom})`
+            : `${it.type} · ${it.dist.toFixed(2)} Å`;
+
+          ctx.font = "700 11px 'Plus Jakarta Sans', sans-serif";
+          const w1 = ctx.measureText(topLine).width;
+          ctx.font = "600 10px 'JetBrains Mono', monospace";
+          const w2 = ctx.measureText(subLine).width;
+          const boxW = Math.max(w1, w2) + 28;
+          const boxH = 36;
+
+          return {
+            it, anchor,
+            lx: prefX, ly: prefY, prefX, prefY,
+            w: boxW, h: boxH,
+            topLine, subLine,
+            col: FORCE_META[it.type].color,
+            alpha: anchor.z < -2.5 ? 0.80 : 1.0
+          };
+        });
+
+        solveLabelCollisions(labelItems, W, H);
+
+        for (const lb of labelItems) {
+          const isFoc = state.focusedBondId === lb.it.id;
+          ctx.save();
+          ctx.globalAlpha = isFoc ? 1.0 : lb.alpha;
+
+          // Leader line from exact residue atom to closest edge of callout pill
+          const bx = lb.lx, by = lb.ly;
+          const edgeX = Math.max(bx - lb.w / 2, Math.min(bx + lb.w / 2, lb.anchor.sx));
+          const edgeY = Math.max(by - lb.h / 2, Math.min(by + lb.h / 2, lb.anchor.sy));
+
+          ctx.strokeStyle = isFoc ? "#F5D0C5" : lb.col;
+          ctx.lineWidth = isFoc ? 1.8 : 1.15;
+          ctx.globalAlpha = isFoc ? 0.95 : 0.62;
+          ctx.beginPath();
+          ctx.moveTo(lb.anchor.sx, lb.anchor.sy);
+          ctx.lineTo(edgeX, edgeY);
+          ctx.stroke();
+
+          // Anchor pin dot on residue atom
+          ctx.fillStyle = isFoc ? "#F5D0C5" : lb.col;
+          ctx.beginPath(); ctx.arc(lb.anchor.sx, lb.anchor.sy, 3.2, 0, Math.PI * 2); ctx.fill();
+
+          // Rounded Pill Box (High Contrast Dark Card with Colored Left Bar)
+          ctx.globalAlpha = isFoc ? 1.0 : lb.alpha;
+          const x0 = bx - lb.w / 2, y0 = by - lb.h / 2;
+          ctx.fillStyle = isFoc ? "#3C0000" : "rgba(10, 7, 8, 0.90)";
+          ctx.strokeStyle = isFoc ? "#F5D0C5" : lb.col;
+          ctx.lineWidth = isFoc ? 1.7 : 1.1;
+          ctx.beginPath(); ctx.roundRect(x0, y0, lb.w, lb.h, 8); ctx.fill(); ctx.stroke();
+
+          // Color Indicator Dot inside pill
+          ctx.fillStyle = lb.col;
+          ctx.beginPath(); ctx.arc(x0 + 11, y0 + lb.h / 2, 3.8, 0, Math.PI * 2); ctx.fill();
+
+          // Two-Line Crisp Typography (Residue Top + Force/Distance Bottom)
+          ctx.textAlign = "left"; ctx.textBaseline = "top";
+          ctx.font = "700 11px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillStyle = "#FBF4F1";
+          ctx.fillText(lb.topLine, x0 + 20, y0 + 5);
+
+          ctx.font = "600 10px 'JetBrains Mono', monospace";
+          ctx.fillStyle = lb.col;
+          ctx.fillText(lb.subLine, x0 + 20, y0 + 19);
+
+          ctx.restore();
+
+          // Register clickable hit region for the pill
+          state.hitLabels.push({ x0, y0, x1: x0 + lb.w, y1: y0 + lb.h, id: lb.it.id });
+        }
       }
 
+      // 8. Rotating XYZ Orientation Triad & Live Å Scale Bar
+      drawOrientationGizmoAndScale(ctx, state.cam, W, H, centerProj.scale);
+
       ctx.restore();
+      updateFocusCard();
     }
 
     function spinLoop() {
@@ -1966,7 +2306,25 @@
     }));
     document.getElementById("ribbonBtn").addEventListener("click", function() { state.showRibbon = !state.showRibbon; this.classList.toggle("btn-chip-active", state.showRibbon); drawMolCanvas(); });
     document.getElementById("pocketHaloBtn").addEventListener("click", function() { state.showPocketHalo = !state.showPocketHalo; this.classList.toggle("btn-chip-active", state.showPocketHalo); drawMolCanvas(); });
-    document.getElementById("labels3dBtn").addEventListener("click", function() { state.showLabels = !state.showLabels; this.classList.toggle("btn-chip-active", state.showLabels); drawMolCanvas(); });
+    document.getElementById("labels3dBtn").addEventListener("click", function() {
+      const order = ["smart", "detailed", "off"];
+      state.labelMode = order[(order.indexOf(state.labelMode) + 1) % order.length];
+      const names = { smart: "Labels: Smart", detailed: "Labels: Detailed", off: "Labels: Off" };
+      this.textContent = names[state.labelMode];
+      this.classList.toggle("btn-chip-active", state.labelMode !== "off");
+      drawMolCanvas();
+      showToast(`3D Labels set to ${state.labelMode.toUpperCase()}`);
+    });
+    document.getElementById("legendToggle").addEventListener("click", () => {
+      const el = document.getElementById("stageLegend");
+      el.classList.toggle("minimized");
+      document.getElementById("legendChevron").textContent = el.classList.contains("minimized") ? "▸" : "▾";
+      drawMolCanvas();
+    });
+    document.getElementById("focusCloseBtn").addEventListener("click", () => {
+      state.focusedBondId = null;
+      drawMolCanvas();
+    });
     document.getElementById("overlayBtn").addEventListener("click", function() { state.overlayActive = !state.overlayActive; this.classList.toggle("btn-chip-active", state.overlayActive); drawMolCanvas(); });
     document.getElementById("spinBtn").addEventListener("click", function() { state.spinning = !state.spinning; this.classList.toggle("btn-chip-active", state.spinning); });
     document.getElementById("resetCamBtn").addEventListener("click", () => { state.cam.rotX = 0.35; state.cam.rotY = 0.55; state.cam.zoom = 28; state.cam.panX = 0; state.cam.panY = 0; drawMolCanvas(); });
@@ -1983,29 +2341,63 @@
     document.getElementById("cmpPoseB").addEventListener("change", e => { state.poseBIdx = parseInt(e.target.value, 10); renderCompareView(); });
     document.getElementById("cmpOverlayBtn").addEventListener("click", () => { state.activePoseIdx = state.poseBIdx; state.overlayActive = true; document.getElementById("overlayBtn").classList.add("btn-chip-active"); switchView("visualiser"); });
 
-    // Interactive 3D Canvas Pointer / Wheel / Touch Controls
+    // Interactive 3D Canvas Pointer / Wheel / Click-to-Focus Controls
     const cv = document.getElementById("molCanvas");
     const tip = document.getElementById("hoverTooltip");
-    cv.addEventListener("pointerdown", e => { state.cam.dragging = true; state.cam.lastX = e.clientX; state.cam.lastY = e.clientY; cv.setPointerCapture(e.pointerId); });
-    cv.addEventListener("pointerup", () => { state.cam.dragging = false; });
+    cv.addEventListener("pointerdown", e => {
+      state.cam.dragging = true;
+      state.cam.moved = false;
+      state.cam.lastX = e.clientX;
+      state.cam.lastY = e.clientY;
+      cv.setPointerCapture(e.pointerId);
+    });
+    cv.addEventListener("pointerup", e => {
+      const wasClick = !state.cam.moved;
+      state.cam.dragging = false;
+      if (wasClick) {
+        const rect = cv.getBoundingClientRect();
+        const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+        const hitLb = state.hitLabels.find(lb => mx >= lb.x0 && mx <= lb.x1 && my >= lb.y0 && my <= lb.y1);
+        if (hitLb) {
+          state.focusedBondId = state.focusedBondId === hitLb.id ? null : hitLb.id;
+          drawMolCanvas();
+        } else if (state.focusedBondId) {
+          state.focusedBondId = null;
+          drawMolCanvas();
+        }
+      }
+    });
     cv.addEventListener("pointermove", e => {
       const rect = cv.getBoundingClientRect();
+      const mx = e.clientX - rect.left, my = e.clientY - rect.top;
       if (state.cam.dragging) {
-        state.cam.rotY += (e.clientX - state.cam.lastX) * 0.01;
-        state.cam.rotX += (e.clientY - state.cam.lastY) * 0.01;
+        const dx = e.clientX - state.cam.lastX, dy = e.clientY - state.cam.lastY;
+        if (Math.hypot(dx, dy) > 2.5) state.cam.moved = true;
+        state.cam.rotY += dx * 0.01;
+        state.cam.rotX += dy * 0.01;
         state.cam.lastX = e.clientX; state.cam.lastY = e.clientY;
         tip.style.display = "none";
         drawMolCanvas();
       } else {
-        const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+        const overPill = state.hitLabels.some(lb => mx >= lb.x0 && mx <= lb.x1 && my >= lb.y0 && my <= lb.y1);
+        cv.style.cursor = overPill ? "pointer" : "grab";
+        if (overPill) {
+          tip.innerHTML = "<strong>Click pill</strong> to isolate &amp; explain this bond";
+          tip.style.left = Math.min(rect.width - 210, mx + 14) + "px";
+          tip.style.top = Math.max(12, my - 34) + "px";
+          tip.style.display = "block";
+          return;
+        }
         let hit = null;
         for (let i = state.projectedAtoms.length - 1; i >= 0; i--) {
           const pa = state.projectedAtoms[i];
           if ((mx - pa.sx) ** 2 + (my - pa.sy) ** 2 <= pa.r * pa.r) { hit = pa; break; }
         }
         if (hit) {
-          tip.textContent = hit.label;
-          tip.style.left = (mx + 14) + "px"; tip.style.top = (my - 12) + "px"; tip.style.display = "block";
+          tip.innerHTML = hit.label.replace(/\n/g, "<br>");
+          tip.style.left = Math.min(rect.width - 240, mx + 14) + "px";
+          tip.style.top = Math.max(12, my - 34) + "px";
+          tip.style.display = "block";
         } else tip.style.display = "none";
       }
     });
